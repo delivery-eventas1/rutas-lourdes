@@ -37,7 +37,7 @@ function valid(lat,lon){return Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=
 function checked(a,b){let lat=Number(a),lon=Number(b);return valid(lat,lon)?{lat,lon}:null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({start,startLabel,stops,history}))}catch(e){toast("No se pudo guardar en este navegador.")}}
 function load(){try{let d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){if(d.start&&valid(d.start.lat,d.start.lon))start=d.start;if(d.startLabel)startLabel=d.startLabel;if(Array.isArray(d.stops))stops=d.stops.filter(s=>valid(s.lat,s.lon));if(Array.isArray(d.history))history=d.history.filter(s=>valid(s.lat,s.lon))}}catch(e){stops=[]}}
-function decodeText(v){let s=String(v||"");for(let i=0;i<2;i++){try{let n=decodeURIComponent(s.replace(/\+/g,"%20"));if(n===s)break;s=n}catch(e){break}}return s}
+function decodeText(v){let s=String(v||"");for(let i=0;i<2;i++){try{let n=decodeURIComponent(s);if(n===s)break;s=n}catch(e){break}}return s}
 function parsePair(s){s=decodeText(s);let regs=[/(-?\d{1,2}\.\d{3,})\s*[,; ]\s*(-?\d{1,3}\.\d{3,})/,/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/,/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i];for(let r of regs){let m=s.match(r);if(m){let p=checked(m[1],m[2]);if(p)return p}}return null}
 function findCode(s){let m=decodeText(s).toUpperCase().match(/[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,3}/);return m?m[0]:null}
 async function geocode(q){let url="https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=sv&q="+encodeURIComponent(q+", El Salvador");let r=await fetch(url,{headers:{Accept:"application/json"}});if(!r.ok)throw Error("geocode");let a=await r.json();if(!a.length)throw Error("notfound");return{lat:+a[0].lat,lon:+a[0].lon,label:a[0].display_name}}

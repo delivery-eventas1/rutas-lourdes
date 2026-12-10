@@ -227,12 +227,12 @@ function renderClientPicker(){
  const sel=$("routeClientSelect"),addr=$("routeAddressSelect");if(!sel||!addr)return;
  const current=sel.value;
  sel.innerHTML='<option value="" selected>Seleccioná un cliente guardado…</option>'+clients.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.phone?" · "+esc(c.phone):""}</option>`).join("");
- if(current&&clients.some(c=>c.id===current))sel.value=current;
+ if(current&&clients.some(c=>String(c.id)===current))sel.value=current;
  else sel.selectedIndex=0;
  renderAddressPicker();
 }
 function renderAddressPicker(){
- const clientId=$("routeClientSelect").value,c=clients.find(x=>x.id===clientId),sel=$("routeAddressSelect"),btn=$("addClientAddressBtn");
+ const clientId=$("routeClientSelect").value,c=clients.find(x=>String(x.id)===clientId),sel=$("routeAddressSelect"),btn=$("addClientAddressBtn");
  const previous=sel.dataset.clientId===clientId?sel.value:"";
  const addresses=Array.isArray(c?.addresses)?c.addresses:[];
  sel.dataset.clientId=clientId;
@@ -241,7 +241,7 @@ function renderAddressPicker(){
   sel.value="";sel.selectedIndex=0;
  }else{
   sel.innerHTML=addresses.map(a=>`<option value="${esc(a.id)}">${esc(a.label)} · ${esc(a.text)}</option>`).join("");
-  if(previous&&addresses.some(a=>a.id===previous))sel.value=previous;
+  if(previous&&addresses.some(a=>String(a.id)===previous))sel.value=previous;
   else sel.selectedIndex=0;
  }
  sel.disabled=!addresses.length;btn.disabled=routeClosed||!addresses.length;
@@ -938,25 +938,51 @@ $("routeTab").onclick=()=>showView("route");$("historyTab").onclick=()=>showView
 $("openClientDirectory").onclick=()=>showView("clients");$("openClientRegister").onclick=()=>showView("clientRegister");
 $("saveClientBtn").onclick=saveNewClient;$("clientSearch").addEventListener("input",renderClients);bindCropControls();
 $("clientsList").onclick=e=>{let b=e.target.closest("button[data-c]");if(!b)return;let id=b.dataset.id,c=clients.find(x=>x.id===id);if(!c)return;switch(b.dataset.c){case"edit":editClient(id);break;case"addaddr":addClientAddress(id);break;case"editaddr":editClientAddress(id,b.dataset.aid);break;case"route":addDirectoryStop(c,c.addresses.find(a=>a.id===b.dataset.aid),false,b);break;case"map":{let a=c.addresses.find(x=>x.id===b.dataset.aid);if(a&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)){showView("route");map.setView([a.lat,a.lng],17);L.popup().setLatLng([a.lat,a.lng]).setContent(esc(a.text)).openOn(map)}else toast("Esta dirección todavía no tiene coordenadas");break}case"deladdr":if(confirm("¿Quitar esta dirección del directorio? Las entregas e historial anteriores se conservan.")){c.addresses=c.addresses.filter(a=>a.id!==b.dataset.aid);save();renderClients()}break}};
+function storedAddressPoint(address){
+ const toNumber=x=>typeof x==="number"||(typeof x==="string"&&x.trim())?Number(x):NaN;
+ const lat=toNumber(address?.lat),lng=toNumber(address?.lng);
+ return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
+}
+const pendingDirectoryStops=new Set();
 async function addDirectoryStop(c,a,fromRoute,button){
  if(!c||!a||button.disabled)return;
  if(routeClosed){toast("Iniciá una nueva ruta primero");return;}
- button.disabled=true;
- const alreadyAdded=()=>stops.some(p=>p.clientId===c.id&&p.addressId===a.id);
- try{
-  if(alreadyAdded()){toast("Esta dirección ya está en la ruta");return;}
-  const point=Number.isFinite(a.lat)&&Number.isFinite(a.lng)?a:await parseDestination(a.text);
+ const key=JSON.stringify([c.id,a.id]);
+ if(pendingDirectoryStops.has(key)){toast("Ya estoy buscando esa dirección");return;}
+ const addPoint=point=>{
   if(routeClosed){toast("Iniciá una nueva ruta primero");return;}
-  if(alreadyAdded()){toast("Esta dirección ya está en la ruta");return;}
-  if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng))throw Error("La dirección no tiene coordenadas válidas");
+  if(!clients.includes(c)||!c.addresses.includes(a)){toast("La dirección ya no está en el directorio");return;}
+  if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return;}
+  if(!point){toast("La dirección no tiene coordenadas válidas");return;}
   a.lat=point.lat;a.lng=point.lng;
-  const added=addStop({_savedPlace:true,_editablePreview:true,lat:a.lat,lng:a.lng,name:a.text,clientName:c.name,phone:c.phone,reference:a.reference,clientId:c.id,addressId:a.id},{clearDirectory:true});
-  if(!added)return;
+  if(!addStop({_savedPlace:true,_editablePreview:true,lat:a.lat,lng:a.lng,name:a.text,clientName:c.name,phone:c.phone,reference:a.reference,clientId:c.id,addressId:a.id},{clearDirectory:true}))return;
   if(fromRoute)map?.setView([a.lat,a.lng],17);
   toast("Dirección agregada a la ruta");
- }catch(err){toast(err.message||"No pude ubicar esa dirección")}finally{if(fromRoute)renderAddressPicker();else button.disabled=false}
+ };
+ if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return;}
+ button.disabled=true;pendingDirectoryStops.add(key);
+ const label=button.textContent;
+ try{
+  let point=storedAddressPoint(a);
+  if(!point){
+   button.textContent="Buscando ubicación…";
+   let timer;
+   try{
+    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("La búsqueda tardó demasiado")),9000)});
+    point=storedAddressPoint(await Promise.race([parseDestination(String(a.text||"")),timeout]));
+   }catch(_){point=null}finally{clearTimeout(timer)}
+  }
+  if(point){addPoint(point);return;}
+  if(routeClosed){toast("Iniciá una nueva ruta primero");return;}
+  if(!button.isConnected||(fromRoute&&($("routeView").hidden||$("routeClientSelect").value!==String(c.id)||$("routeAddressSelect").value!==String(a.id)))||(!fromRoute&&$("clientsView").hidden)){toast("No encontré la ubicación de esa dirección");return;}
+  openAddressLocator(a.text,null,p=>addPoint(storedAddressPoint(p)));
+  $("addressStatus").textContent="No pude ubicar esta dirección automáticamente. Tocá el mapa para marcar el punto o ingresá las coordenadas.";
+ }catch(err){toast(err.message||"No pude agregar esa dirección")}finally{
+  pendingDirectoryStops.delete(key);button.textContent=label;
+  if(fromRoute)renderAddressPicker();else button.disabled=false;
+ }
 }
-$("routeClientSelect").onchange=renderAddressPicker;$("addClientAddressBtn").onclick=()=>{let c=clients.find(x=>x.id===$("routeClientSelect").value);addDirectoryStop(c,c?.addresses.find(a=>a.id===$("routeAddressSelect").value),true,$("addClientAddressBtn"))};
+$("routeClientSelect").onchange=renderAddressPicker;$("addClientAddressBtn").onclick=()=>{let c=clients.find(x=>String(x.id)===$("routeClientSelect").value);addDirectoryStop(c,c?.addresses.find(a=>String(a.id)===$("routeAddressSelect").value),true,$("addClientAddressBtn"))};
 function closeDrawer(){$("drawer").classList.remove("open");$("drawerScrim").classList.remove("show");document.body.classList.remove("drawer-open");$("drawer").setAttribute("aria-hidden","true")}
 function openDrawer(){$("drawer").classList.add("open");$("drawerScrim").classList.add("show");document.body.classList.add("drawer-open");$("drawer").setAttribute("aria-hidden","false")}
 $("menuOpen").onclick=openDrawer;$("menuClose").onclick=closeDrawer;$("drawerScrim").onclick=closeDrawer;

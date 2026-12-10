@@ -35,6 +35,17 @@
 .settingsbox h3{font-size:15px;margin:18px 0 8px;color:var(--ink)}.themechoices,.colorchoices{display:flex;gap:8px;flex-wrap:wrap}.themechoice{flex:1;min-width:110px;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}.themechoice input,.colorchoice input{width:auto;margin:4px}.themeexample{display:grid;gap:8px;padding:8px;border-radius:8px;margin:5px 0;font-size:11px}.lightExample{background:#fff;color:#182638}.darkExample{background:#18212e;color:#dce5ee}.themeexample b,.settingspreview b,.previewAction{display:block;background:var(--blue);color:#f2f6fb;padding:8px;border-radius:6px}.colorchoice{display:grid;justify-items:center;gap:3px;font-size:11px}.swatch{width:32px;height:32px;border-radius:50%;border:2px solid var(--line)}.settingspreview{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}.previewAction{text-align:center;background:var(--teal)}
 body.small .content{zoom:.92}body.dark{color-scheme:dark;--paper:#18212e;--white:#222e3d;--ink:#e0e8f0;--muted:#b2c1d0;--line:#45566a;--mint:#263d3c;--navy:#263c56;background:var(--paper)}
 body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dark .metric,body.dark .modulebox,body.dark .addresscard,body.dark .clientpicker,body.dark #addressLocator,body.dark #localLock,body.dark dialog,body.dark .validation-status{background:var(--white);color:var(--ink)}body.dark input,body.dark select,body.dark textarea{background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important}body.dark .paneltitle,body.dark .addtitle,body.dark .clientcardname,body.dark .metric strong,body.dark .clienttitle{color:var(--ink)}body.dark .btn.light{background:#34465a;color:#e0e8f0}body.dark .route-selected{background:#3d3426}body.dark .number{color:#b7eee2}body.dark .leaflet-popup-content-wrapper,body.dark .leaflet-popup-tip{background:var(--white);color:var(--ink)}body.dark.contrast{--ink:#f1f5f9;--muted:#e0e8f0;--line:#a5b4c5}body.contrast .content{font-weight:600}body.contrast .btn{font-weight:900;outline:1px solid currentColor}body.dark .validation-status.ok{color:#b7eee2}body.dark .validation-status.error{color:#ffc0c0}
+#ocrCropPanel[hidden],#ocrRecrop[hidden]{display:none!important}
+.ocr-crop-stage{position:relative;display:inline-block;max-width:100%;overflow:hidden;vertical-align:top;background:#132739;margin:8px auto;border-radius:10px}
+#ocrCropImage{display:block;max-width:100%;max-height:43vh;max-height:43dvh;width:auto;height:auto;user-select:none;-webkit-user-drag:none}
+#ocrCropBox{position:absolute;box-sizing:border-box;border:2px solid #69e9bf;box-shadow:0 0 0 150vmax #102333a3;touch-action:none;cursor:move;left:0;top:0;width:100%;height:100%;user-select:none}
+.ocr-crop-handle{position:absolute;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;cursor:move;touch-action:none;z-index:1}
+.ocr-crop-handle::before{content:"";width:19px;height:19px;border:2px solid #fff;border-radius:6px;background:#007457}
+.ocr-crop-handle.lt{left:0;top:0}.ocr-crop-handle.rt{right:0;top:0}.ocr-crop-handle.lb{left:0;bottom:0}.ocr-crop-handle.rb{right:0;bottom:0}
+#ocrCropPanel .btn,#ocrRecrop{min-height:44px}
+.ocr-crop-adjust{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+#ocrCropPanel .ocr-crop-adjust input{padding:0;min-height:25px;accent-color:#007457}
+
 </style>
 </head>
 <body>
@@ -106,10 +117,34 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
     <input id="newAddressText" placeholder="Dirección o Plus Code">
     <input id="newAddressRef" placeholder="Referencias: portón, local, color…">
     <input id="newAddressCoords" placeholder="Coordenadas opcionales: 13.70, -89.20"><div class="quick"><button type="button" class="btn light" id="locateClientAddress">📍 Buscar o marcar dirección en mapa</button></div>
-    <div class="quick"><button class="btn primary" id="saveClientBtn">Guardar cliente</button><label class="btn light" for="ocrPhoto">📷 Leer ficha con cámara</label><input id="ocrPhoto" class="hidden" type="file" accept="image/*" capture="environment"></div>
+    <div class="quick"><button class="btn primary" id="saveClientBtn">Guardar cliente</button><label class="btn light" for="ocrPhoto">📷 Leer ficha con cámara</label><input id="ocrPhoto" class="hidden" type="file" accept="image/*" capture="environment"><label class="btn light" for="ocrGallery">Elegir imagen</label><input id="ocrGallery" class="hidden" type="file" accept="image/*"></div>
     <div class="hint">La lectura por cámara es una ayuda: revisá y corregí los campos antes de guardar. Se procesa en el dispositivo cuando el navegador y la conexión lo permiten.</div>
     <div id="ocrStatus" class="clientinfo" aria-live="polite"></div>
+    <section id="ocrCropPanel" class="modulebox" hidden aria-labelledby="ocrCropTitle">
+      <b id="ocrCropTitle">Recortar foto antes de leer</b>
+      <p id="ocrCropHint" class="hint" role="status"></p>
+      <div id="ocrCropStage" class="ocr-crop-stage">
+        <img id="ocrCropImage" alt="Imagen de la ficha para ajustar el recorte" draggable="false">
+        <div id="ocrCropBox" aria-hidden="true">
+          <span class="ocr-crop-handle lt" data-crop-handle="lt"></span><span class="ocr-crop-handle rt" data-crop-handle="rt"></span>
+          <span class="ocr-crop-handle lb" data-crop-handle="lb"></span><span class="ocr-crop-handle rb" data-crop-handle="rb"></span>
+        </div>
+      </div>
+      <details><summary>Ajustar los bordes con controles</summary><div class="ocr-crop-adjust">
+        <label for="ocrCropLeft">Izquierda<input id="ocrCropLeft" type="range" min="0" max="100" value="0"></label>
+        <label for="ocrCropRight">Derecha<input id="ocrCropRight" type="range" min="0" max="100" value="100"></label>
+        <label for="ocrCropTop">Arriba<input id="ocrCropTop" type="range" min="0" max="100" value="0"></label>
+        <label for="ocrCropBottom">Abajo<input id="ocrCropBottom" type="range" min="0" max="100" value="100"></label>
+      </div></details>
+      <div class="quick">
+        <button type="button" class="btn primary" id="ocrReadCrop">Leer recorte</button>
+        <button type="button" class="btn light" id="ocrReadFull">Leer foto completa</button>
+        <button type="button" class="btn light" id="ocrResetCrop">Restablecer marco</button>
+        <button type="button" class="btn light" id="ocrCloseCrop">Descartar foto</button>
+      </div>
+    </section>
     <button type="button" class="btn light" id="ocrCancel" hidden>Cancelar lectura</button>
+    <button type="button" class="btn light" id="ocrRecrop" hidden>Ajustar recorte y volver a leer</button>
     <section id="ocrReview" class="modulebox" hidden aria-labelledby="ocrReviewTitle">
       <b id="ocrReviewTitle">Revisar datos de la foto</b>
       <p id="ocrWarnings" class="hint"></p>
@@ -518,10 +553,109 @@ async function readShippingGuide(worker,image,initial,watch){
  return out;
 }
 
+let cropFile=null,cropUrl=null,cropRevision=0,cropDrag=null,cropRect={l:0,t:0,r:1,b:1};
+const CROP_EDGES={l:"ocrCropLeft",t:"ocrCropTop",r:"ocrCropRight",b:"ocrCropBottom"};
+const clampCrop=(v,a,b)=>Math.min(b,Math.max(a,v));
+function adjustOcrCrop(box,edge,value){
+ const next={...box},gap=.08;
+ if(edge==="l")next.l=clampCrop(value,0,next.r-gap);
+ if(edge==="r")next.r=clampCrop(value,next.l+gap,1);
+ if(edge==="t")next.t=clampCrop(value,0,next.b-gap);
+ if(edge==="b")next.b=clampCrop(value,next.t+gap,1);
+ return next;
+}
+function ocrCropPixels(width,height,area){
+ const x=Math.floor(width*area.l),y=Math.floor(height*area.t);
+ const w=Math.max(1,Math.min(width-x,Math.ceil(width*area.r)-x));
+ const h=Math.max(1,Math.min(height-y,Math.ceil(height*area.b)-y));
+ const scale=Math.min(1,2400/Math.max(w,h));
+ return {x,y,w,h,dw:Math.max(1,Math.round(w*scale)),dh:Math.max(1,Math.round(h*scale))};
+}
+function renderCropBox(){
+ const {l,t,r,b}=cropRect,style=$("ocrCropBox").style,photo=$("ocrCropImage").getBoundingClientRect(),stage=$("ocrCropStage").getBoundingClientRect();
+ if(photo.width&&photo.height){style.left=photo.left-stage.left+l*photo.width+"px";style.top=photo.top-stage.top+t*photo.height+"px";style.width=(r-l)*photo.width+"px";style.height=(b-t)*photo.height+"px";}
+ for(const [edge,id] of Object.entries(CROP_EDGES))$(id).value=String(Math.round(cropRect[edge]*100));
+}
+function resetCropBox(){cropRect={l:0,t:0,r:1,b:1};renderCropBox()}
+function closeCropBox(keep=false){
+ cropRevision++;cropDrag=null;
+ $("ocrCropPanel").hidden=true;
+ if(!keep){if(cropUrl)URL.revokeObjectURL(cropUrl);cropUrl=null;cropFile=null;$("ocrCropImage").removeAttribute("src");$("ocrRecrop").hidden=true;}
+}
+function openCropBox(file){
+ if(ocrJob)return;
+ if(file){closeCropBox();cropFile=file;resetCropBox()}
+ if(!cropFile)return;
+ clearOcrPreview();$("ocrStatus").textContent="";
+ if(cropFile.size>18*1024*1024){closeCropBox();$("ocrStatus").textContent="La foto supera 18 MB. Elegí una imagen más pequeña.";return;}
+ $("ocrCropPanel").hidden=false;$("ocrRecrop").hidden=true;
+ const img=$("ocrCropImage"),rev=++cropRevision;
+ $("ocrReadCrop").disabled=true;$("ocrReadFull").disabled=false;
+ $("ocrCropHint").textContent="Preparando la vista previa…";
+ img.onload=()=>{
+  if(rev!==cropRevision)return;
+  $("ocrReadCrop").disabled=false;renderCropBox();$("ocrCropHint").textContent="Ajustá las esquinas para dejar el nombre, teléfono, dirección, ciudad y departamento. Conservá sus etiquetas.";
+ };
+ img.onerror=()=>{if(rev!==cropRevision)return;$("ocrCropHint").textContent="No se pudo mostrar esta imagen. Podés intentar leerla completa o elegir otra."};
+ if(!cropUrl)cropUrl=URL.createObjectURL(cropFile);
+ if(img.getAttribute("src")!==cropUrl)img.src=cropUrl;
+ else if(img.complete&&img.naturalWidth)img.onload();
+ renderCropBox();
+ $("ocrCropPanel").scrollIntoView?.({block:"nearest"});
+}
+function selectedCropFile(full){
+ const img=$("ocrCropImage"),rev=cropRevision;
+ if(!cropFile||ocrJob)return;
+ if(full||(cropRect.l===0&&cropRect.t===0&&cropRect.r===1&&cropRect.b===1)){const file=cropFile;closeCropBox(true);void runOcr(file);return;}
+ if(!img.naturalWidth||!img.naturalHeight)return;
+ const d=ocrCropPixels(img.naturalWidth,img.naturalHeight,cropRect);
+ if(d.w<60||d.h<30){$("ocrCropHint").textContent="El recorte es muy pequeño. Ampliá el cuadro para incluir los datos.";return;}
+ const canvas=document.createElement("canvas");canvas.width=d.dw;canvas.height=d.dh;
+ const g=canvas.getContext("2d");
+ if(!g)return;
+ $("ocrReadCrop").disabled=true;$("ocrReadFull").disabled=true;
+ $("ocrCropHint").textContent="Preparando el recorte…";
+ g.fillStyle="#fff";g.fillRect(0,0,d.dw,d.dh);
+ g.drawImage(img,d.x,d.y,d.w,d.h,0,0,d.dw,d.dh);
+ canvas.toBlob(blob=>{
+  if(cropRevision!==rev)return;
+  if(!blob){$("ocrReadCrop").disabled=false;$("ocrReadFull").disabled=false;$("ocrCropHint").textContent="No se pudo preparar el recorte. Probá leer la foto completa.";return;}
+  closeCropBox(true);void runOcr(blob);
+ },"image/png");
+}
+function bindCropControls(){
+ const box=$("ocrCropBox");
+ if(typeof ResizeObserver==="function")new ResizeObserver(()=>{if(!$("ocrCropPanel").hidden)renderCropBox()}).observe($("ocrCropImage"));
+ else window.addEventListener("resize",()=>{if(!$("ocrCropPanel").hidden)renderCropBox()});
+ box.addEventListener("pointerdown",e=>{
+  if(cropDrag||e.button>0||$("ocrReadCrop").disabled)return;
+  const handle=e.target.closest?.("[data-crop-handle]"),bounds=$("ocrCropImage").getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  cropDrag={id:e.pointerId,bounds,startX:e.clientX,startY:e.clientY,edges:handle?.dataset.cropHandle||"",initial:{...cropRect}};
+  box.setPointerCapture?.(e.pointerId);
+  e.preventDefault();
+ });
+ box.addEventListener("pointermove",e=>{
+  if(!cropDrag||cropDrag.id!==e.pointerId)return;
+  const {bounds,startX,startY,edges,initial}=cropDrag,dx=(e.clientX-startX)/bounds.width,dy=(e.clientY-startY)/bounds.height;
+  if(edges){cropRect={...initial};for(const edge of edges)cropRect=adjustOcrCrop(cropRect,edge,initial[edge]+(/[lr]/.test(edge)?dx:dy));}
+  else{const x=clampCrop(dx,-initial.l,1-initial.r),y=clampCrop(dy,-initial.t,1-initial.b);cropRect={l:initial.l+x,r:initial.r+x,t:initial.t+y,b:initial.b+y};}
+  renderCropBox();
+ });
+ for(const ev of ["pointerup","pointercancel","lostpointercapture"])box.addEventListener(ev,e=>{if(cropDrag?.id===e.pointerId)cropDrag=null});
+ for(const [edge,id] of Object.entries(CROP_EDGES))$(id).addEventListener("input",e=>{cropRect=adjustOcrCrop(cropRect,edge,Number(e.target.value)/100);renderCropBox()});
+ $("ocrResetCrop").onclick=resetCropBox;
+ $("ocrReadCrop").onclick=()=>selectedCropFile(false);
+ $("ocrReadFull").onclick=()=>selectedCropFile(true);
+ $("ocrCloseCrop").onclick=()=>stopOcr("Foto descartada. No se cambió tu ficha.");
+ $("ocrRecrop").onclick=()=>openCropBox();
+ for(const id of ["ocrPhoto","ocrGallery"])$(id).addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)openCropBox(file)});
+}
+
 let ocrJob=null,ocrPhotoUrl=null,ocrLoad=null;
-function toggleOcrBusy(busy){$("ocrPhoto").disabled=busy;$("ocrCancel").hidden=!busy}
+function toggleOcrBusy(busy){$("ocrPhoto").disabled=busy;$("ocrGallery").disabled=busy;$("ocrRecrop").hidden=busy||!cropFile;$("ocrCancel").hidden=!busy}
 function clearOcrPreview(){if(ocrPhotoUrl)URL.revokeObjectURL(ocrPhotoUrl);ocrPhotoUrl=null;$("ocrImage").removeAttribute("src");$("ocrImage").hidden=true;$("ocrReview").hidden=true;if($("ocrDetails"))$("ocrDetails").open=false;$("ocrRaw").textContent="";for(const [id] of Object.values(OCR_FIELDS)){$(id).value="";$(id+"Hint").textContent="";}}
-function stopOcr(message){const job=ocrJob;ocrJob=null;if(job)job.abort();toggleOcrBusy(false);clearOcrPreview();$("ocrStatus").textContent=message;}
+function stopOcr(message){const job=ocrJob;ocrJob=null;if(job)job.abort();toggleOcrBusy(false);clearOcrPreview();closeCropBox();$("ocrStatus").textContent=message;}
 function getOcrEngine(){
  if(window.Tesseract?.createWorker)return Promise.resolve(window.Tesseract);
  if(!ocrLoad)ocrLoad=new Promise((resolve,reject)=>{
@@ -589,7 +723,7 @@ $("ocrApply").onclick=()=>{
   if($(target).value.trim()){kept++;continue}
   $(target).value=value;n++;
  }
- clearOcrPreview();
+ clearOcrPreview();closeCropBox();
  $("ocrStatus").textContent=(n?n+" campo(s) copiado(s) a la ficha. ":"No se copiaron campos. ")+(kept?"Conservé los que ya estaban escritos. ":"")+"La ficha no se ha guardado.";
 };
 
@@ -696,7 +830,7 @@ $("placesList").onclick=e=>{let b=e.target.closest("button[data-p]");if(!b)retur
 $("deliveriesList").onclick=e=>{if(e.target.closest("button[data-record]"))showView("history")};
 $("routeTab").onclick=()=>showView("route");$("historyTab").onclick=()=>showView("history");$("placesTab").onclick=()=>showView("places");$("clientsTab").onclick=()=>showView("clients");
 $("openClientDirectory").onclick=()=>showView("clients");$("openClientRegister").onclick=()=>showView("clientRegister");
-$("saveClientBtn").onclick=saveNewClient;$("clientSearch").addEventListener("input",renderClients);$("ocrPhoto").addEventListener("change",e=>{let f=e.target.files&&e.target.files[0];if(f)runOcr(f);e.target.value=""});
+$("saveClientBtn").onclick=saveNewClient;$("clientSearch").addEventListener("input",renderClients);bindCropControls();
 $("clientsList").onclick=e=>{let b=e.target.closest("button[data-c]");if(!b)return;let id=b.dataset.id,c=clients.find(x=>x.id===id);if(!c)return;switch(b.dataset.c){case"edit":editClient(id);break;case"addaddr":addClientAddress(id);break;case"editaddr":editClientAddress(id,b.dataset.aid);break;case"route":addDirectoryStop(c,c.addresses.find(a=>a.id===b.dataset.aid),false,b);break;case"map":{let a=c.addresses.find(x=>x.id===b.dataset.aid);if(a&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)){showView("route");map.setView([a.lat,a.lng],17);L.popup().setLatLng([a.lat,a.lng]).setContent(esc(a.text)).openOn(map)}else toast("Esta dirección todavía no tiene coordenadas");break}case"deladdr":if(confirm("¿Quitar esta dirección del directorio? Las entregas e historial anteriores se conservan.")){c.addresses=c.addresses.filter(a=>a.id!==b.dataset.aid);save();renderClients()}break}};
 async function addDirectoryStop(c,a,fromRoute,button){if(!c||!a||button.disabled)return;if(routeClosed){toast("Iniciá una nueva ruta primero");return;}button.disabled=true;try{if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return}if(a.lat==null||a.lng==null||!Number.isFinite(+a.lat)||!Number.isFinite(+a.lng)){let p=await parseDestination(a.text);a.lat=p.lat;a.lng=p.lng;}if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return}addStop({_savedPlace:true,_editablePreview:true,lat:a.lat,lng:a.lng,name:a.text,clientName:c.name,phone:c.phone,reference:a.reference,clientId:c.id,addressId:a.id});if(fromRoute){$("routeClientSelect").value="";renderAddressPicker();map.setView([a.lat,a.lng],17)}toast("Dirección agregada a la ruta")}catch(err){toast(err.message||"No pude ubicar esa dirección")}finally{if(fromRoute)renderAddressPicker();else button.disabled=false}}
 $("routeClientSelect").onchange=renderAddressPicker;$("addClientAddressBtn").onclick=()=>{let c=clients.find(x=>x.id===$("routeClientSelect").value);addDirectoryStop(c,c?.addresses.find(a=>a.id===$("routeAddressSelect").value),true,$("addClientAddressBtn"))};

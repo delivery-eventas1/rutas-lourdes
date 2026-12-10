@@ -15,6 +15,7 @@
 .drawer.open{transform:translateX(0)}.drawer-scrim.show{opacity:1;visibility:visible}
 .drawer-head{display:flex;justify-content:space-between;align-items:center;padding:22px 18px 18px;border-bottom:1px solid #ffffff24}.drawer-brand{font-size:17px;font-weight:900;letter-spacing:.8px}.drawer-sub{font-size:10px;letter-spacing:1.5px;opacity:.7;margin-top:4px}.drawer-close{width:42px;height:42px;border:0;border-radius:12px;background:#ffffff18;color:white;font-size:28px}
 .drawer-nav{padding:12px;overflow:auto;display:grid;gap:5px}.drawer-item{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:11px 14px;border:0;border-radius:12px;background:transparent;color:#fff;text-align:left;font:700 14px system-ui}.drawer-item span{width:28px;text-align:center;font-size:20px}.drawer-item.active{background:var(--teal)}.drawer-item:active{background:#ffffff24}.drawer-foot{margin-top:auto;padding:16px 20px;font-size:11px;color:#ffffff9c;border-top:1px solid #ffffff24}
+#openOriginalMap[hidden]{display:none!important}#openOriginalMap{display:inline-block;margin-top:8px}
 .validate-btn{white-space:nowrap;padding:11px 13px}.validation-status{font-size:11px;line-height:1.45;color:var(--muted);margin-top:8px;padding:8px 9px;border-radius:9px;background:#fff}.validation-status.ok{color:#075d4c;background:#e7f7f3}.validation-status.error{color:#8a3030;background:#fff0f0}
 .tabs{display:none!important}#map{flex:1;min-height:130px;z-index:1}.maptools{position:absolute;right:12px;top:82px;z-index:400;display:grid;gap:8px}.maptools button{border:0;border-radius:12px;background:white;color:var(--navy);font-size:20px;font-weight:800;width:43px;height:43px;box-shadow:0 2px 10px #142b4a33}.panel{background:white;border-radius:20px 20px 0 0;box-shadow:0 -5px 24px #142b4a20;max-height:58dvh;display:flex;flex-direction:column;z-index:450;transition:max-height .2s}.panel.collapsed{max-height:76px}.grab{height:22px;display:grid;place-items:center;flex:none}.grab:after{content:"";width:42px;height:4px;border-radius:5px;background:#cbd5df}.panelhead{display:flex;align-items:center;justify-content:space-between;padding:0 16px 10px}.paneltitle{font-size:13px;font-weight:900;letter-spacing:.8px;color:var(--navy)}.summary{font-size:11px;color:var(--muted)}.tabs{display:flex;gap:6px;padding:0 12px 10px;border-bottom:1px solid var(--line)}.tab{flex:1;border:0;background:#edf2f7;color:#536579;border-radius:10px;padding:10px 5px;font-size:13px;font-weight:800}.tab.active{background:var(--navy);color:white}.content{overflow:auto;padding:12px 14px 18px;overscroll-behavior:contain}.addbox{background:var(--paper);border-radius:14px;padding:12px;margin-bottom:10px}.addtitle{font-size:11px;font-weight:900;color:var(--navy);letter-spacing:.7px;margin-bottom:8px}.addrow{display:flex;gap:7px}.addrow input{min-width:0;flex:1;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;background:white}.clientfields{display:grid;gap:7px;margin-top:8px}.clientfields input{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:13px;background:#fff;color:var(--ink)}.clientinfo{font-size:11px;color:var(--muted);line-height:1.45;margin-top:7px;overflow-wrap:anywhere}.clienttitle{font-size:12px;font-weight:850;color:var(--navy);margin-top:5px}.phoneactions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.btn{border:0;border-radius:10px;padding:10px 12px;font-weight:800;font-size:12px;background:var(--blue);color:white}.btn.primary{background:var(--teal)}.btn.light{background:#e8eef5;color:var(--navy)}.btn.warn{background:#fff0d8;color:#855000}.btn.danger{background:#fdeaea;color:#a12c2c}.quick,.routeactions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.hint{font-size:10px;color:var(--muted);line-height:1.4;margin-top:7px}.stop,.entry{border:1px solid var(--line);border-radius:13px;padding:11px;margin:8px 0;background:white}.stophead{display:flex;gap:9px;align-items:flex-start}.number{width:27px;height:27px;border-radius:9px;background:var(--mint);color:var(--teal);display:grid;place-items:center;font-weight:900;flex:none}.stopname{font-size:13px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}.stopmeta{font-size:10px;color:var(--muted);margin-top:3px}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.actions .btn{padding:8px 9px;font-size:11px}.empty{text-align:center;color:var(--muted);padding:22px 10px;font-size:12px}.sectionlabel{font-size:10px;font-weight:900;color:var(--muted);letter-spacing:.8px;margin:12px 2px 5px}.entrytop{display:flex;justify-content:space-between;gap:8px}.entryname{font-size:13px;font-weight:800}.entrydate{font-size:10px;color:var(--muted);white-space:nowrap}.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#172b42;color:white;padding:11px 15px;border-radius:12px;font-size:12px;z-index:2000;box-shadow:0 4px 20px #0003;max-width:90%;text-align:center}.hidden{display:none!important}.leaflet-popup-content{font-family:system-ui;font-size:12px}.leaflet-control-attribution{font-size:9px}
 .clientcard{border:1px solid var(--line);border-radius:13px;padding:12px;margin:8px 0;background:#fff}
@@ -78,6 +79,7 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
 <div class="addbox">
 <div class="addtitle">AGREGAR DESTINO</div>
 <div class="addrow"><input id="destinationInput" placeholder="Pegá enlace, Plus Code o dirección..." autocomplete="off"><button class="btn primary validate-btn" id="addBtn">Validar ubicación</button></div>
+<a id="openOriginalMap" class="btn light" target="_blank" rel="noopener noreferrer" hidden>Abrir enlace original en Google Maps</a>
 <div id="validationStatus" class="validation-status" aria-live="polite">Al validar, verás el punto en el mapa y se agregará a la ruta si se puede ubicar correctamente.</div>
 <div class="clientfields">
 <input id="clientNameInput" placeholder="Nombre del cliente (opcional)" autocomplete="name">
@@ -111,7 +113,20 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
   <div class="sectionlabel">DIRECTORIO DE CLIENTES</div><div id="clientsList"></div>
 </div><div id="statsView" hidden><div class="modulebox"><label>Período<select id="statPeriod"><option value="all">Todo el historial</option><option value="day">Hoy</option><option value="week">Últimos 7 días</option><option value="month">Este mes</option><option value="custom">Personalizado</option></select></label><div id="statDates" hidden><label>Desde<input type="date" id="statFrom"></label><label>Hasta<input type="date" id="statTo"></label></div><div id="statResults"></div></div></div>
 <div id="notificationsView" hidden><div class="modulebox"><b>Avisos de entregas</b><div id="noticeList"></div></div></div>
-<div id="backupView" hidden><div class="modulebox"><b>Respaldo local</b><p>Exportá clientes, direcciones, rutas e historial. El archivo contiene datos personales: guardalo en un lugar seguro.</p><button class="btn primary" id="exportBackup">Descargar respaldo JSON</button><p id="backupLast"></p><label>Importar respaldo<input type="file" id="importBackup" accept=".json,application/json"></label><p class="hint">La importación combina registros sin eliminar los actuales. Revisá el resultado.</p></div></div>
+<div id="backupView" hidden><div class="modulebox">
+ <b>Copias de seguridad</b>
+ <p>Descargá cada registro por separado. Estos archivos se generan en tu dispositivo. Guardalos en un lugar seguro.</p>
+ <div class="sectionlabel">CLIENTES Y DIRECCIONES</div><button class="btn primary" type="button" data-backup-kind="clientes" data-backup-format="xlsx">Descargar clientes en Excel</button>
+ <div class="sectionlabel">HISTORIAL DE ENTREGAS</div><button class="btn primary" type="button" data-backup-kind="entregas" data-backup-format="xlsx">Descargar entregas en Excel</button>
+ <div class="sectionlabel">HISTORIAL DE RUTAS</div><button class="btn primary" type="button" data-backup-kind="rutas" data-backup-format="xlsx">Descargar rutas en Excel</button>
+ <p class="hint">Incluye los cierres y los destinos pendientes registrados al cerrar la ruta, no la distancia recorrida.</p>
+ <div class="sectionlabel">ESTADÍSTICAS</div>
+ <label for="backupPeriod">Período del informe</label><select id="backupPeriod"><option value="all">Todo el historial</option><option value="day">Hoy</option><option value="week">Últimos 7 días</option><option value="month">Este mes</option><option value="custom">Personalizado</option></select>
+ <div id="backupPeriodDates" hidden><label>Desde<input type="date" id="backupFrom"></label><label>Hasta<input type="date" id="backupTo"></label></div>
+ <div class="quick"><button class="btn primary" type="button" data-backup-kind="estadisticas" data-backup-format="xlsx">Descargar estadísticas en Excel</button><button class="btn light" type="button" data-backup-kind="estadisticas" data-backup-format="pdf">Descargar estadísticas en PDF</button></div>
+ <p id="backupLast" aria-live="polite"></p>
+ <details><summary>Importar un respaldo antiguo</summary><p class="hint">Solo para copias antiguas en JSON. Combina registros sin eliminar los actuales. Los archivos de Excel y PDF son de consulta; esta versión no los importa.</p><label>Elegir respaldo antiguo<input type="file" id="importBackup" accept=".json,application/json"></label></details>
+</div></div>
 <div id="settingsView" hidden><div class="modulebox settingsbox">
 <h3>Unidad de distancia</h3><label for="distanceUnit">Unidad de medida</label><select id="distanceUnit"><option value="km">Kilómetros (km)</option><option value="mi">Millas (mi)</option></select>
 <h3>Apariencia</h3><div class="themechoices"><label class="themechoice"><input type="radio" name="appTheme" value="light"><span class="themeexample lightExample"><b>Gestor de Entregas</b><span>Mis entregas</span></span>Claro</label><label class="themechoice"><input type="radio" name="appTheme" value="dark"><span class="themeexample darkExample"><b>Gestor de Entregas</b><span>Mis entregas</span></span>Oscuro</label></div>
@@ -184,35 +199,77 @@ function navigate(p){window.open(`https://www.google.com/maps/dir/?api=1&destina
 function street(p){window.open(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`,"_blank")}
 function locate(){if(!navigator.geolocation){toast("Este navegador no permite GPS");return}toast("Buscando tu ubicación…");navigator.geolocation.getCurrentPosition(pos=>{origin={lat:pos.coords.latitude,lng:pos.coords.longitude};save();map.setView([origin.lat,origin.lng],16);renderMap();renderRoute();toast("Ubicación actualizada")},err=>toast("No se pudo obtener GPS. Revisá los permisos."),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
 async function geocode(q){let url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=sv&q="+encodeURIComponent(q);let r=await fetch(url,{headers:{"Accept-Language":"es"}});if(!r.ok)throw Error("No se pudo buscar la dirección");let a=await r.json();if(!a.length)throw Error("No encontré esa dirección en El Salvador. Revisá la localidad o agregá más referencias.");let best=a.find(x=>x.type!=="administrative"&&x.type!=="boundary")||a[0];return {lat:+best.lat,lng:+best.lon,name:best.display_name}}
-function extractCoords(s){
- let raw=String(s);try{raw=decodeURIComponent(raw)}catch(e){}raw=raw.replace(/&amp;/g,"&");
- const patterns=[/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/g,/[?&](?:q|query|destination|ll|daddr)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?=&|#|$)/gi,/\/maps\/place\/(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)(?:\/|$)/g,/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/g];
- for(const re of patterns){for(const m of raw.matchAll(re)){let lat=+m[1],lng=+m[2];if(Math.abs(lat)<=90&&Math.abs(lng)<=180)return {lat,lng,name:"Ubicación compartida"}}}
- // @ indica el centro de la cámara, no necesariamente el establecimiento.
- if(!/\/maps\/(?:place|search|dir)\//i.test(raw)){let m=raw.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)return {lat:+m[1],lng:+m[2],name:"Ubicación compartida"}}
+const MAP_LINK_GUIDE="No pude verificar el pin exacto del enlace. No se agregó ningún destino. Abrí el original y pegá las coordenadas o el Plus Code del pin, o marcá el punto en el mapa.";
+function mapLink(value){
+ try{
+  const u=new URL(value);
+  if(!["https:","http:"].includes(u.protocol)||u.username||u.password||u.port)return null;
+  const h=u.hostname.toLowerCase();
+  if((h==="maps.app.goo.gl"&&/^\/[a-z0-9]+\/?$/i.test(u.pathname))||(h==="goo.gl"&&/^\/maps\/[a-z0-9]+\/?$/i.test(u.pathname)))return {u,short:true};
+  if(/^(?:(?:www|maps)\.)?google\.(?:com|com\.[a-z]{2}|co\.[a-z]{2}|[a-z]{2})$/i.test(h)&&(/^\/maps(?:\/|$)/i.test(u.pathname)||(h.startsWith("maps.")&&u.pathname==="/")))return {u,short:false};
+ }catch(e){}
  return null;
 }
-function mapsPlaceName(raw){try{let u=new URL(raw);if(!/(^|\.)google\.[a-z.]+$/i.test(u.hostname))return "";let m=u.pathname.match(/\/maps\/(?:place|search)\/([^/]+)/);return (m?decodeURIComponent(m[1].replace(/\+/g," ")):u.searchParams.get("query")||u.searchParams.get("q")||"").trim()}catch(e){return ""}}
-async function mapsFetch(url){let c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{let r=await fetch(url,{signal:c.signal});if(!r.ok)throw Error();return await r.text()}finally{clearTimeout(t)}}
+function mapInput(value){
+ const text=value.trim(), direct=mapLink(text);
+ if(direct&&!/\s/.test(text))return direct;
+ if(/^https?:\/\/[^\s]+$/i.test(text))return null;
+ const urls=[...new Set((text.match(/https?:\/\/[^\s<>"']+/gi)||[]).map(s=>s.replace(/[),.;]+$/,"")))];
+ if(urls.length!==1)return null;
+ return mapLink(urls[0]);
+}
+function point(lat,lng){lat=Number(lat);lng=Number(lng);return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng,name:"Ubicación compartida"}:null}
+function coordinatePair(value){const m=String(value||"").match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/);return m?point(m[1],m[2]):null}
+function selectedMapPin(u){
+ let path=u.pathname;try{path=decodeURIComponent(path)}catch(e){}
+ // Solo el pin seleccionado. @lat,lng describe la cámara; ll también puede ser solo el centro.
+ const data=path.match(/\/data=([^/?#]+)/i)?.[1]||u.searchParams.get("data")||"";
+ const pins=new Map();
+ for(const m of data.matchAll(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)(?=!|$)/g)){
+  const c=point(m[1],m[2]);if(c)pins.set(c.lat+","+c.lng,c);
+ }
+ if(pins.size>1)return null;
+ if(pins.size===1&&!/^\/maps\/dir(?:\/|$)/i.test(path))return pins.values().next().value;
+ const hasPlaceId=[...u.searchParams.keys()].some(k=>/(?:place.?id|^cid$|^ftid$)/i.test(k))||/!1s(?:0x[\da-f]+:0x[\da-f]+|ChI)/i.test(data);
+ if(hasPlaceId)return null;
+ if(/^\/maps\/dir(?:\/|$)/i.test(path))return coordinatePair(u.searchParams.get("destination"));
+ const explicitPlace=path.match(/^\/maps\/place\/([^/]+)/i);
+ if(explicitPlace){const p=coordinatePair(explicitPlace[1]);if(p)return p}
+ for(const key of ["query","q","destination","daddr"]){const p=coordinatePair(u.searchParams.get(key));if(p)return p}
+ return null;
+}
+function mapsLinkError(){const e=Error(MAP_LINK_GUIDE);e.mapsPinUnverified=true;return e}
+async function mapsFetch(url){let c=new AbortController(),t=setTimeout(()=>c.abort(),5500);try{let r=await fetch(url,{signal:c.signal});if(!r.ok)throw Error();return await r.text()}finally{clearTimeout(t)}}
 async function expandGoogleMapsLink(shortUrl){
- let names=[];const services=[
- async()=>{let d=JSON.parse(await mapsFetch("https://unshorten.me/json/"+encodeURIComponent(shortUrl)));return [d.resolved_url,d.unshortened_url,d.destination,d.url].filter(Boolean)},
- async()=>{let d=JSON.parse(await mapsFetch("https://api.allorigins.win/get?url="+encodeURIComponent(shortUrl)));let body=String(d.contents||"").replace(/&amp;/g,"&").replace(/\\u003d/g,"=").replace(/\\u0026/g,"&");return [d.status?.url,...(body.match(/https?:\/\/[^"'\s<>]+/g)||[])].filter(Boolean)}
+ const requests=[
+  async()=>{const d=JSON.parse(await mapsFetch("https://unshorten.me/json/"+encodeURIComponent(shortUrl)));return [d.resolved_url,d.unshortened_url,d.destination,d.url]},
+  async()=>{const d=JSON.parse(await mapsFetch("https://api.allorigins.win/get?url="+encodeURIComponent(shortUrl)));return [d.status?.url]}
  ];
- for(const service of services){try{for(const target of await service()){if(typeof target!=="string")continue;let u;try{u=new URL(target)}catch(e){continue}if(!/(^|\.)google\.[a-z.]+$/i.test(u.hostname))continue;let coords=extractCoords(target),name=mapsPlaceName(target);if(coords)return {...coords,name:name||coords.name};if(name&&!names.includes(name))names.push(name)}}catch(e){}}
- for(const name of names){try{let p=await geocode(name);return {...p,name,detail:"Resultado de búsqueda por nombre; verificá el marcador antes de navegar."}}catch(e){}}
- throw Error("No se pudo resolver el enlace corto. Abrilo en Google Maps y copiá el enlace completo, las coordenadas o el Plus Code del lugar.");
+ const candidates=await Promise.allSettled(requests.map(f=>f()));
+ const pins=new Map();
+ for(const result of candidates){
+  if(result.status!=="fulfilled")continue;
+  for(const target of result.value){
+   if(typeof target!=="string")continue;
+   const parsed=mapLink(target); if(!parsed||parsed.short)continue;
+   const p=selectedMapPin(parsed.u); if(p)pins.set(p.lat+","+p.lng,p);
+  }
+ }
+ if(pins.size===1)return pins.values().next().value;
+ throw mapsLinkError();
 }
 function plusContext(raw){let c=raw.trim(),n=normText(c);if(!n)throw Error("El Plus Code es abreviado. Agregá una colonia, residencial o municipio.");if(n.includes("arboledas"))return c+", Colón, La Libertad, El Salvador";if(n.includes("colon")&&!n.includes("lalibertad"))return c+", La Libertad, El Salvador";if(!n.includes("elsalvador")&&!n.includes("guatemala")&&!n.includes("honduras")&&!n.includes("nicaragua")&&!n.includes("mexico"))return c+", El Salvador";return c}
 async function parseDestination(raw){let q=raw.trim();if(!q)throw Error("Escribí una dirección o Plus Code");
-if(/^https?:\/\//i.test(q)){let u;try{u=new URL(q)}catch(e){}if(u&&(/(^|\.)maps\.app\.goo\.gl$/i.test(u.hostname)||/^goo\.gl$/i.test(u.hostname))){let expanded=await expandGoogleMapsLink(q);if(typeof expanded==="object")return expanded;q=expanded}}
-let safe=q;try{safe=decodeURIComponent(q)}catch(e){}let coords=extractCoords(safe);if(coords)return coords;
+const link=mapInput(q);
+if(link){if(link.short)return expandGoogleMapsLink(link.u.href);const pin=selectedMapPin(link.u);if(pin)return pin;throw mapsLinkError()}
+if(/https?:\/\//i.test(q))throw Error("No pude leer un enlace de Google Maps. Pegá solo el enlace original o las coordenadas del pin.");
+const coords=coordinatePair(q);if(coords)return coords;
 let codeMatch=q.match(/([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7})/i);
 if(codeMatch&&window.OpenLocationCode){let code=codeMatch[1].toUpperCase();if(window.OpenLocationCode.isFull(code)){let a=window.OpenLocationCode.decode(code);return {lat:(a.latitudeLo+a.latitudeHi)/2,lng:(a.longitudeLo+a.longitudeHi)/2,name:q,detail:"Plus Code completo"}}let context=q.replace(codeMatch[0],"").replace(/[,+]/g," ").trim();if(!context)throw Error("El Plus Code es abreviado. Agregá la localidad o municipio; por ejemplo: PM42+PHX Colón, La Libertad, El Salvador.");let localContext=plusContext(context),near=await geocode(localContext),full=window.OpenLocationCode.recoverNearest(code,near.lat,near.lng),a=window.OpenLocationCode.decode(full);return {lat:(a.latitudeLo+a.latitudeHi)/2,lng:(a.longitudeLo+a.longitudeHi)/2,name:q,detail:"Plus Code abreviado · referencia: "+near.name}}
-if(/^https?:\/\//i.test(q)){let name=mapsPlaceName(q);if(name)q=name;else throw Error("No pude leer las coordenadas del enlace. Pegá la dirección o el Plus Code que aparece en el mapa.")}
 let p=await geocode(q);return {lat:p.lat,lng:p.lng,name:q,detail:p.name}}
-async function validateAndAddDestination(){let b=$("addBtn"),raw=$("destinationInput").value.trim(),status=$("validationStatus");if(!raw){toast("Pegá una dirección, Plus Code o enlace");$("destinationInput").focus();return}b.disabled=true;b.textContent="Buscando…";status.className="validation-status";status.textContent="Buscando la ubicación y comprobando que corresponda a El Salvador…";try{let p=await parseDestination(raw);if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)throw Error("La ubicación devuelta no tiene coordenadas válidas.");addStop({...p,_editablePreview:true});$("destinationInput").value="";map.setView([p.lat,p.lng],17);let info=p.detail||"Ubicación localizada";status.className="validation-status ok";status.textContent="Ubicación localizada y agregada a la ruta. "+info+" Podés arrastrar el marcador para ajustar el punto.";let last=markers[markers.length-1];if(last)last.openPopup();toast("Ubicación validada y agregada a la ruta")}catch(e){status.className="validation-status error";status.textContent=(e.message||"No se pudo validar la ubicación.")+" No se agregó a la ruta. Podés corregir la dirección o marcar el punto manualmente en el mapa.";toast(e.message||"No se pudo validar el destino")}finally{b.disabled=false;b.textContent="Validar ubicación"}}
+async function validateAndAddDestination(){let b=$("addBtn"),raw=$("destinationInput").value.trim(),status=$("validationStatus"),original=$("openOriginalMap");if(b.disabled)return;original.hidden=true;original.removeAttribute("href");if(!raw){toast("Pegá una dirección, Plus Code o enlace");$("destinationInput").focus();return}b.disabled=true;b.textContent="Buscando…";status.className="validation-status";status.textContent="Buscando la ubicación y comprobando que corresponda a El Salvador…";try{let p=await parseDestination(raw);if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)throw Error("La ubicación devuelta no tiene coordenadas válidas.");addStop({...p,_editablePreview:true});$("destinationInput").value="";map.setView([p.lat,p.lng],17);let info=p.detail||"Ubicación localizada";status.className="validation-status ok";status.textContent="Ubicación localizada y agregada a la ruta. "+info+" Podés arrastrar el marcador para ajustar el punto.";let last=markers[markers.length-1];if(last)last.openPopup();toast("Ubicación validada y agregada a la ruta")}catch(e){status.className="validation-status error";status.textContent=e.mapsPinUnverified?e.message:(e.message||"No se pudo validar la ubicación.")+" No se agregó a la ruta. Podés corregir la dirección o marcar el punto manualmente en el mapa.";const link=e.mapsPinUnverified?mapInput(raw):null;if(link){original.href=link.u.href;original.hidden=false}toast(e.message||"No se pudo validar el destino")}finally{b.disabled=false;b.textContent="Validar ubicación"}}
 $("addBtn").onclick=validateAndAddDestination;
+$("destinationInput").addEventListener("input",()=>{const a=$("openOriginalMap");a.hidden=true;a.removeAttribute("href")});
 $("destinationInput").addEventListener("keydown",e=>{if(e.key==="Enter")validateAndAddDestination()});
 $("gpsBtn").onclick=locate;$("myLocationBtn").onclick=locate;
 $("zoomIn").onclick=()=>map.zoomIn();$("zoomOut").onclick=()=>map.zoomOut();
@@ -257,7 +314,129 @@ function stats(){let period=$("statPeriod").value;$("statDates").hidden=period!=
 function notices(){let list=history.filter(h=>h.status==="No completada"&&/direcci|localiz/i.test(h.reason||"")&&!h.verifiedAt);$("noticeList").innerHTML=`<p>Destinos pendientes: ${stops.length}</p>${list.map(h=>`<div class="entry"><b>${esc(h.clientName||h.name)}</b><p>${esc(h.reason)}</p><p>Confirmá las referencias antes de salir.</p><button class="btn light" data-verify="${history.indexOf(h)}">Marcar verificada</button></div>`).join("")||"<p>No hay alertas de dirección activas.</p>"}`}
 $("noticeList").onclick=e=>{let b=e.target.closest("[data-verify]");if(b&&confirm("¿Confirmaste esta dirección con el cliente?")){history[+b.dataset.verify].verifiedAt=new Date().toISOString();save();notices()}};
 for(let id of ["statPeriod","statFrom","statTo"])$(id).onchange=stats;
-$("exportBackup").onclick=()=>{let blob=new Blob([JSON.stringify({version:1,stops,history,places,clients,origin,routeClosed,routeArchive},null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="gestor-respaldo-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);prefs.lastBackup=new Date().toISOString();persistPrefs();refreshModules("backup")};
+// Descargas locales: XLSX con texto explícito (nunca fórmulas) y PDF sin conexión.
+const exportEncoder=new TextEncoder();
+const exportXml=s=>String(s??"").slice(0,32767).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/\r/g,"&#13;");
+const exportCrcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0});
+function exportZip(files){
+ const parts=[],central=[];let offset=0,totalCentral=0;
+ const hdr=size=>{const b=new Uint8Array(size),v=new DataView(b.buffer);return {b,u16:(i,n)=>v.setUint16(i,n,true),u32:(i,n)=>v.setUint32(i,n,true)}};
+ for(const [name,value] of files){
+  const n=exportEncoder.encode(name),bytes=exportEncoder.encode(value);
+  let crc=0xffffffff;for(const byte of bytes)crc=(crc>>>8)^exportCrcTable[(crc^byte)&255];crc=(crc^0xffffffff)>>>0;
+  const l=hdr(30),c=hdr(46);l.u32(0,0x04034b50);l.u16(4,20);l.u16(12,33);l.u32(14,crc);l.u32(18,bytes.length);l.u32(22,bytes.length);l.u16(26,n.length);
+  c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(14,33);c.u32(16,crc);c.u32(20,bytes.length);c.u32(24,bytes.length);c.u16(28,n.length);c.u32(42,offset);
+  parts.push(l.b,n,bytes);central.push(c.b,n);offset+=l.b.length+n.length+bytes.length;totalCentral+=c.b.length+n.length;
+ }
+ const end=hdr(22);end.u32(0,0x06054b50);end.u16(8,files.length);end.u16(10,files.length);end.u32(12,totalCentral);end.u32(16,offset);
+ return new Blob([...parts,...central,end.b],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function exportXlsx(sheets){
+ const main="http://schemas.openxmlformats.org/spreadsheetml/2006/main", rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships", pkg="http://schemas.openxmlformats.org/package/2006/relationships", ct="http://schemas.openxmlformats.org/package/2006/content-types";
+ const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const path=i=>`worksheets/sheet${i+1}.xml`, col=i=>{let s="";for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s};
+ const styles=`<styleSheet xmlns="${main}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF214D60"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ const files=[
+ ["[Content_Types].xml",xml+`<Types xmlns="${ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/${path(i)}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+ ["_rels/.rels",xml+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+ ["xl/workbook.xml",xml+`<workbook xmlns="${main}" xmlns:r="${rel}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map(([name],i)=>`<sheet name="${exportXml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`],
+ ["xl/_rels/workbook.xml.rels",xml+`<Relationships xmlns="${pkg}">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${rel}/worksheet" Target="${path(i)}"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+ ["xl/styles.xml",xml+styles]
+ ];
+ sheets.forEach(([,rows],i)=>{
+  const count=rows[0].length;
+  const widths=rows[0].map((_,j)=>Math.min(44,Math.max(14,...rows.slice(0,150).map(r=>String(r[j]??"").length+3))));
+  const data=rows.map((row,r)=>`<row r="${r+1}">`+row.map((value,j)=>{
+   const a=`r="${col(j)}${r+1}"${r===0?' s="1"':''}`;
+   return typeof value==="number"&&Number.isFinite(value)?`<c ${a}><v>${value}</v></c>`:`<c ${a} t="inlineStr"><is><t xml:space="preserve">${exportXml(value)}</t></is></c>`;
+  }).join("")+"</row>").join("");
+  const cols=widths.map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w}" customWidth="1"/>`).join("");
+  files.push(["xl/"+path(i),xml+`<worksheet xmlns="${main}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData><autoFilter ref="A1:${col(count-1)}${rows.length}"/></worksheet>`]);
+ });
+ return exportZip(files);
+}
+function exportPdf(title,subtitle,lines){
+ // Base PDF fonts use WinAnsi; Spanish accents are recorded as PDF octal escapes.
+ const lit=s=>String(s).normalize("NFC").replace(/[\u2013\u2014]/g,"-").replace(/\u2019/g,"'").replace(/[^\x20-\x7e\xa0-\xff]/gu,"?").replace(/[\\()\xa0-\xff]/g,c=>c.charCodeAt(0)>=160?"\\"+c.charCodeAt(0).toString(8).padStart(3,"0"):"\\"+c);
+ const wrap=s=>String(s).split("\n").flatMap(line=>line.match(/.{1,83}(?:\s|$)|.{1,83}/gu)||[""]).map(x=>x.trimEnd());
+ const content=lines.flatMap(x=>wrap(x));
+ const pages=Array.from({length:Math.max(1,Math.ceil(content.length/35))},(_,i)=>content.slice(i*35,i*35+35));
+ const objects=["","", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+ const pageIds=[];
+ for(const [i,rows] of pages.entries()){
+  const text=(s,font,size,x,y)=>`BT /${font} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${lit(s)}) Tj ET\n`;
+  let stream="0.09 0.25 0.34 rg\n"+text(title,"F2",19,42,793)+text(subtitle,"F1",10,42,770)+"0.1 0.15 0.19 rg\n";
+  rows.forEach((row,j)=>{stream+=text(row,"F1",10,42,730-j*19)});
+  stream+=text(`Gestor de Entregas  |  Página ${i+1} de ${pages.length}`,"F1",9,42,37);
+  const page=objects.length+1;pageIds.push(page);
+  objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${page+1} 0 R >>`,`<< /Length ${stream.length} >>\nstream\n${stream}endstream`);
+ }
+ objects[0]="<< /Type /Catalog /Pages 2 0 R >>";
+ objects[1]=`<< /Type /Pages /Kids [${pageIds.map(x=>x+" 0 R").join(" ")}] /Count ${pages.length} >>`;
+ let pdf="%PDF-1.4\n",offsets=[0];
+ objects.forEach((obj,i)=>{offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${obj}\nendobj\n`});
+ const xref=pdf.length;pdf+=`xref\n0 ${offsets.length}\n0000000000 65535 f \n`+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+ return new Blob([pdf],{type:"application/pdf"});
+}
+function exportDate(value,fallback=""){
+ const d=value?new Date(value):null;return d&&!Number.isNaN(+d)?d.toLocaleString():String(fallback||"");
+}
+function exportLocalDay(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
+function exportBackupTables(kind){
+ if(kind==="clientes")return [
+  ["Clientes",[["ID cliente","Nombre","Teléfono principal","Teléfono alternativo","Notas"],...clients.map(c=>[c.id,c.name,String(c.phone||""),String(c.altPhone||c.phone2||""),c.notes])]],
+  ["Direcciones",[["ID cliente","ID dirección","Tipo","Dirección","Referencia","Latitud","Longitud","Plus Code"],...clients.flatMap(c=>(c.addresses||[]).map(a=>[c.id,a.id,a.label,a.text,a.reference,a.lat,a.lng,a.plusCode]))]]
+ ];
+ if(kind==="entregas")return [["Entregas",[["Fecha local","Fecha ISO","Estado","ID cliente","ID dirección","Cliente","Destino","Teléfono","Referencia","Latitud","Longitud","Receptor","Motivo","Verificada el","Archivada el"],...history.map(h=>[exportDate(h.timestamp,h.date),h.timestamp,h.status,h.clientId,h.addressId,h.clientName,h.name,String(h.phone||""),h.reference,h.lat,h.lng,h.receiver,h.reason,exportDate(h.verifiedAt),exportDate(h.archivedAt)])]]];
+ if(kind==="rutas")return [
+  ["Rutas",[["ID ruta","Cerrada el","Fecha ISO","Pendientes al cierre"],...routeArchive.map(r=>[r.id,exportDate(r.closedAt),r.closedAt,Array.isArray(r.pending)?r.pending.length:""])]],
+  ["Pendientes al cierre",[["ID ruta","Orden registrado","Cliente","Destino","Latitud","Longitud","Referencia"],...routeArchive.flatMap(r=>(Array.isArray(r.pending)?r.pending:[]).map((p,i)=>[r.id,i+1,p.clientName,p.name,p.lat,p.lng,p.reference]))]],
+  ["Alcance",[["Datos disponibles"],["Esta versión registra el cierre y los destinos pendientes en ese momento."],["No registra kilometraje recorrido ni vincula las entregas realizadas con una ruta cerrada."]]]
+ ];
+ throw Error("Tipo de respaldo no válido");
+}
+function exportStatsData(){
+ const period=$("backupPeriod").value, from=$("backupFrom").value,to=$("backupTo").value;
+ const names={all:"Todo el historial",day:"Hoy",week:"Últimos 7 días",month:"Este mes",custom:"Personalizado"};
+ if(!(period in names))throw Error("Elegí un período válido");
+ if(period==="custom"&&(!from&&!to||from&&to&&from>to))throw Error("Revisá las fechas del período de estadísticas");
+ const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);end.setDate(end.getDate()+1);
+ if(period==="week")start.setDate(start.getDate()-6);
+ if(period==="month")start.setDate(1);
+ let lo=+start,hi=+end;
+ if(period==="custom"){lo=from?+new Date(from+"T00:00:00"):-Infinity;const last=to?new Date(to+"T00:00:00"):null;if(last)last.setDate(last.getDate()+1);hi=last?+last:Infinity;}
+ const within=value=>period==="all"||!!value&&+new Date(value)>=lo&&+new Date(value)<hi;
+ const records=history.filter(h=>within(h.timestamp)),failed=records.filter(h=>h.status==="No completada"),done=records.filter(h=>h.status==="Entregada"||!h.status);
+ const reasons=new Map();failed.forEach(h=>{let key=h.reason||"Sin motivo";reasons.set(key,(reasons.get(key)||0)+1)});
+ const visitors=new Set(records.map(h=>h.clientId||String(h.clientName||"").trim().toLowerCase()).filter(Boolean));
+ return {period:names[period]+(period==="custom"?` (${from||"sin inicio"} a ${to||"sin fin"})`:""),metrics:[
+  ["Intentos registrados",records.length],["Entregadas",done.length],["No completadas",failed.length],["Clientes distintos con intento",visitors.size],
+  ["Rutas cerradas",routeArchive.filter(r=>within(r.closedAt)).length],["Pendientes actuales (fuera del filtro)",stops.length],
+  ["Tasa de éxito",records.length?(100*done.length/records.length).toFixed(1)+" %":"Sin registros"]
+ ],reasons:[...reasons.entries()].sort((a,b)=>b[1]-a[1])};
+}
+function saveExport(blob,name){
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);
+ try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+ prefs.lastBackup=new Date().toISOString();
+ try{persistPrefs();refreshModules("backup")}catch(e){toast("No se pudo guardar la fecha de exportación");return}
+ toast("Descarga preparada");
+}
+$("backupPeriod").onchange=()=>{$("backupPeriodDates").hidden=$("backupPeriod").value!=="custom"};
+$("backupView").addEventListener("click",e=>{
+ const button=e.target.closest("button[data-backup-kind]");if(!button)return;
+ const kind=button.dataset.backupKind,format=button.dataset.backupFormat;
+ try{
+  const date=exportLocalDay(),name="gestor-"+kind+"-"+date+"."+format;
+  if(kind!=="estadisticas"){saveExport(exportXlsx(exportBackupTables(kind)),name);return}
+  const {period,metrics,reasons}=exportStatsData();
+  if(format==="xlsx")saveExport(exportXlsx([
+   ["Resumen",[["Indicador","Valor"],["Período",period],["Fecha de exportación",date],...metrics]],
+   ["Motivos",[["Motivo de no entrega","Intentos"],...reasons]]
+  ]),name);
+  else saveExport(exportPdf("Estadísticas de entregas","Informe generado: "+date,[`Período: ${period}`,"",...metrics.map(([k,v])=>k+": "+v),"","Motivos de entregas no completadas:",...(reasons.length?reasons.map(([k,v])=>k+": "+v):["Sin registros"])]),name);
+ }catch(err){toast(err.message||"No se pudo preparar la descarga")}
+});
 $("importBackup").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());let point=x=>x&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180;if(!["stops","history","places","clients"].every(k=>Array.isArray(d[k]))||![...d.stops,...d.history,...d.places].every(point)||!d.clients.every(c=>c&&typeof c.id==="string"&&typeof c.name==="string"&&Array.isArray(c.addresses)&&c.addresses.every(a=>a&&typeof a.id==="string"&&(point(a)||(a.lat==null&&a.lng==null)))))throw Error("Respaldo inválido");if(!confirm("¿Combinar este respaldo con tus datos actuales?"))return;let merge=(a,b,key)=>{let seen=new Set(a.map(key));for(let x of b){let k=key(x);if(!seen.has(k)){a.push(x);seen.add(k)}}};merge(stops,d.stops,x=>JSON.stringify(x));merge(history,d.history,x=>x.timestamp?JSON.stringify([x.timestamp,x.lat,x.lng,x.clientName]):JSON.stringify(x));merge(places,d.places,x=>JSON.stringify(x));for(let c of d.clients){let old=clients.find(x=>x.id===c.id);if(old)merge(old.addresses,c.addresses,x=>x.id);else clients.push(c)}save();render();toast("Respaldo combinado") }catch(err){toast(err.message||"No se pudo importar")}finally{e.target.value=""}};
 $("saveSettings").onclick=()=>{prefs.size=$("textSize").value;prefs.contrast=$("highContrast").checked;prefs.unit=$("distanceUnit").value;prefs.theme=document.querySelector('[name="appTheme"]:checked')?.value||"light";prefs.color=document.querySelector('[name="appColor"]:checked')?.value||"blue";persistPrefs();applyPrefs();renderRoute();stats();toast("Preferencias guardadas")};
 async function digest(pin,salt){let bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+pin));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("")}

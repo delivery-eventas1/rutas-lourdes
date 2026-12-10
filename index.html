@@ -571,7 +571,7 @@ async function readShippingGuide(worker,image,initial,watch){
    const ordinal=guideValue(prefix,"ordinal");
    address=ordinal?address.replace(/^[\p{L}]{1,3}\s*(?=CALLE\b)/u,ordinal+" "):"";
   }
-  out.data.address=address&&(!a.city||city)&&(!a.dept||dept)?[address.replace(/\s+([.,])/g,"$1"),city&&!guideTextKey(address).split(/\s+/).includes(guideTextKey(city))?city:"",dept].filter(Boolean).join(", "):"";
+  out.data.address=address?[address.replace(/\s+([.,])/g,"$1"),city&&!guideTextKey(address).split(/\s+/).includes(guideTextKey(city))?city:"",dept].filter(Boolean).join(", "):"";
   out.flagged.address=!out.data.address;
   if(out.data.address&&(!city||!dept))out.addressNeedsLocation=true;
  }
@@ -611,7 +611,7 @@ function cropGuideStreet(page){
  for(const line of String(page?.text||"").split(/\r?\n/)){
   const start=line.match(/(?:^|[\s:|¡!])((?:(?:primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|\d{1,2}[aº°])\s+(?:(?:av\.?|avenida|calle|pasaje)\s+)|(?:calle|avenida|colonia|barrio|residencial|pasaje|carretera)\s+).+)$/i);
   if(!start)continue;
-  const candidate=start[1].replace(/\s+[|¡!]+\s*$/,"").replace(/\btrente(?=\s+(?:al|a la)\b)/gi,"frente").trim();
+  const candidate=start[1].replace(/\s+[|¡!]+\s*$/,"").replace(/\s{3,}[iIlL|]{1,2}$/,"").replace(/\s+/g," ").replace(/\btrente(?=\s+(?:al|a la)\b)/gi,"frente").trim();
   // Reject punctuation mixed into words or possible form borders. Only an
   // ordinary review draft is returned, never an address that is auto-saved.
   if(candidate.length>155||candidate.length<12||!/^[\p{L}\p{N} .,;:#º°()/'’+-]+$/u.test(candidate)||
@@ -758,6 +758,246 @@ function bindCropControls(){
  for(const id of ["ocrPhoto","ocrGallery"])$(id).addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)openCropBox(file)});
 }
 
+
+// Separate the confidence of a printed heading from the text written beside it.
+function labeledOcrDraft(page){
+ const rows=String(page?.text||"").split(/\r?\n/).map(row=>row.normalize("NFC")
+  .replace(/^[\s|!¡§\[\]{}_=—–:]+|[\s|!¡§\[\]{}_=—–]+$/gu,"").replace(/\s+/g," ").trim()).filter(Boolean);
+ const company=/^(?:raz[oó0]n\s+socia[liu1](?:\s*[/|]?\s*nombre)?|nombre\s+(?:del cliente|completo)|cliente|destinatari[oa])(?:\s*[:：–-]\s*|\s+|$)/iu;
+ const nameLabel=/^nombre\s*[:：]\s*(?=\S)/iu;
+ const address=/^(?:d[i1]rec[ci]{1,3}[oó0e]n(?:\s+de entrega)?|domicilio)\s*[:：.\s-]*/iu;
+ const city=/^(?:ciudad|municipio)\s*[:：.\s-]*/iu, dept=/^departamento\s*[:：.\s-]*/iu;
+ const phoneLabel=/\b(?:tel(?:[eé]fono)?\.?|cel(?:ular)?\.?|whatsapp)\s*[:：.\s-]*/iu;
+ const meta=/^(?:firma|fecha|ruta|mensajero|paqueter[ií]a|adjuntos|remitente|nombre|consignatario|n[ií]t|gu[ií]a|pedido|recibo|factura)\b/iu;
+ const stop=x=>company.test(x)||address.test(x)||city.test(x)||dept.test(x)||phoneLabel.test(x)||meta.test(x);
+ const human=s=>/^[\p{L}][\p{L}\p{M} .&'’-]{3,115}$/u.test(s)&&s.split(/\s+/).filter(x=>/\p{L}{2,}/u.test(x)).length>=2&&!/\b(?:calle|bulevar|firma|nombre|c[oó]digo|direcci[oó]n|consignatario|social)\b/iu.test(s);
+ const location=s=>/^[\p{L}][\p{L}\p{M} .'-]{2,44}$/u.test(s)&&!meta.test(s);
+ const addressValue=s=>s.length>=9&&s.length<=155&&/^[\p{L}\p{M}\p{N} .,;:#º°()/'’+-]+$/u.test(s)&&/\b(?:calle|avenida|av\.?|colonia|residencial|barrio|pasaje|carretera|cant[oó]n|caser[ií]o|bulevar|casa|lote|km|final|pje\.?|col\.)(?=\W|$)/iu.test(s)&&! /\p{L}\d\p{L}/u.test(s)&&! /\b(?:firma|fecha|mensajero|departamento|ciudad|nombre|tel[eé]fono)\b/iu.test(s);
+ const vals={name:[],phone:[],address:[],city:[],dept:[]};
+ function clean(x){return x.replace(/^[\s:.,|!¡§_=—–-]+|[\s|!¡§_=—–]+$/gu,"").trim()}
+ function read(row,i,re,valid,inlineOnly=false){
+  const m=row.match(re);if(!m)return "";
+  const inline=clean(row.slice(m[0].length).split(phoneLabel)[0]);
+  if(inline&&valid(inline))return inline;
+  if(inline||inlineOnly)return "";
+  const next=clean(rows[i+1]||"");
+  return next&&!stop(next)&&valid(next)?next:"";
+ }
+ const isForm=rows.some(x=>company.test(x)&&/raz[oó0]n|socia[liu1]/iu.test(x))||rows.some(x=>/^consignatario\b/iu.test(x));
+ for(const [i,row] of rows.entries()){
+  for(const [k,re,valid,inline] of [["name",company,human,false],["address",address,addressValue,false],["city",city,location,false],["dept",dept,location,false]]){
+   const value=read(row,i,re,valid,inline);if(value)vals[k].push(value);
+  }
+  if(!isForm){const n=read(row,i,nameLabel,human,true);if(n)vals.name.push(n);}
+  const labeled=guidePhone({text:row});
+  if(labeled){
+   const numbers=[...row.slice((row.match(phoneLabel)?.index||0)).matchAll(/(?<!\d)[267]\d{3}[ -]?\d{4}(?!\d)/g)];
+   if(numbers.length>1)vals.phone.push(...numbers.map(m=>m[0].replace(/\D/g,"")));
+   else vals.phone.push(labeled);
+  }
+ }
+ const keys=x=>new Map(x.map(y=>[guideTextKey(y).replace(/\s+/g," "),y]));
+ const unique=Object.fromEntries(Object.entries(vals).map(([k,v])=>[k,keys(v)]));
+ const val=k=>unique[k].size===1?[...unique[k].values()][0]:"";
+ const place=val("address"),format=[place,val("city"),val("dept")].filter(Boolean);
+ const hasSeveralClients=unique.name.size>1||cropGuideRepeated(page);
+ return {data:hasSeveralClients?{}:{name:val("name"),phone:val("phone"),address:place?[...keys(format).values()].join(", "):""},
+  conflicts: Object.fromEntries(Object.entries(unique).map(([k,v])=>[k,v.size>1])),
+  addressNeedsLocation:!!place&&isForm&&(!val("city")||!val("dept")),hasSeveralClients};
+}
+function contrastOcrImage(image){
+ const w=image.width,h=image.height;
+ if(!image.getContext||!w||!h)return image;
+ const scale=Math.min(1,1750/Math.max(w,h)),pad=14,c=document.createElement("canvas");
+ c.width=Math.round(w*scale)+2*pad;c.height=Math.round(h*scale)+2*pad;
+ const g=c.getContext("2d",{willReadFrequently:true});if(!g)return image;
+ g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+ g.filter="grayscale(1) blur(.52px)";
+ g.drawImage(image,pad,pad,c.width-2*pad,c.height-2*pad);g.filter="none";
+ const pic=g.getImageData(pad,pad,c.width-2*pad,c.height-2*pad),data=pic.data,hist=new Uint32Array(256);
+ for(let i=0;i<data.length;i+=4)hist[data[i]]++;
+ function percentile(p){let n=0;for(let i=0;i<256;i++){n+=hist[i];if(n>=p*data.length/4)return i;}return 255;}
+ const low=percentile(.03),high=percentile(.94);
+ if(high-low>=14)for(let i=0;i<data.length;i+=4)data[i]=data[i+1]=data[i+2]=Math.max(0,Math.min(255,(data[i]-low)*255/(high-low)));
+ g.putImageData(pic,pad,pad);return c;
+}
+
+function readCorrespondenceOcr(page){
+ const text=String(page?.text||"").normalize("NFC");
+ const rows=text.split(/\r?\n/).map(line=>line.trim().replace(/\s+/g," ")).filter(Boolean);
+ const heading=/^(?:(?:dir|dir[eé]c)?[eé]?c{0,2}i?[oó0]n|[eé]cci[oó0]n)\s+de\s+correspondencia\s*[:：.\s-]*/iu;
+ const i=rows.findIndex(row=>heading.test(row));
+ if(i<0)return null;
+ const data={};
+ const names=[];
+ for(const row of rows.slice(Math.max(0,i-9),i)){
+  const m=row.match(/^(cliente|titular|destinatari[oa]|[li]?ente|[nñ]te)\s*[:：.\-]\s*(.+)$/iu);
+  if(!m)continue;
+  const n=m[2].trim();
+  const clipped=/^(?:[li]?ente|[nñ]te)$/iu.test(m[1]);
+  if(/^[\p{L}][\p{L}\p{M} .'’-]{4,95}$/u.test(n)&&n.split(/\s+/).length>=(clipped?3:2)&&(!clipped||n===n.toUpperCase()))names.push(n);
+ }
+ const distinct=new Map(names.map(n=>[guideTextKey(n),n]));
+ if(distinct.size===1)data.name=[...distinct.values()][0];
+ const inline=rows[i].replace(heading,"").trim(),next=rows.slice(i+1,i+4);
+ const allowed=/^[\p{L}\p{M}\p{N} .,;:#º°()/'’+-]+$/u, marker=/\b(?:residencial|res\.|colonia|barrio|avenida|calle|pasaje|carretera|condominio|urbanizaci[oó]n|bulevar|cant[oó]n)\b/iu;
+ const stop=/^(?:firma|fecha|nombre|n[úu]mero|no\.\s*d|cliente|titular|producto|recibido|tarjeta|c[oó]digo|tel[eé]?f|celular)\b/iu;
+ const parts=[];
+ for(const row of [inline,...next].filter(Boolean)){
+  if(!allowed.test(row)||stop.test(row)||/\d{8,}/.test(row)||parts.length>=2)break;
+  parts.push(row);
+  if(/\b(?:p\.?\s*r\.?|punto de referencia|referencia)\s*[:：]/iu.test(row))break;
+ }
+ if(parts.length){
+  const [address,ref]=parts.join(" ").split(/\s*[,;]?\s*\b(?:p\.?\s*r\.?|punto de referencia|referencia)\s*[:：]\s*/iu,2);
+  // Rejoin a department name only if both fragments and the municipality are visible.
+  const clean=address.trim().replace(/[,;]$/,"").replace(/\bCol[oó]n\s*,?\s+La\s+(?:L[iIl1]b)?(?:ib)?e?rtad\b/iu,"Colón, La Libertad");
+  if(marker.test(clean)&&clean.length>=14&&clean.length<=180){
+   data.address=clean;
+   if(ref&&allowed.test(ref)&&ref.length<140)data.reference=ref.trim();
+  }
+ }
+ const validPhones=rows.filter(row=>!/\d{9,}/.test(row)&&!/(?:dui|tarjeta|c[oó]digo|nit)/iu.test(row));
+ const ph=guidePhone({text:validPhones.join("\n")});
+ if(ph)data.phone=ph;
+ return {data,hasSeveralClients:distinct.size>1,raw:rows.filter(row=>!/\d{9,}/.test(row)).join("\n")};
+}
+function mergeCorrespondence(base,a,b){
+ const data={},needsCheck={},flagged={};
+ const hasSeveralClients=!!(a?.hasSeveralClients||b?.hasSeveralClients);
+ for(const key of ["name","address","reference","phone"]){
+  const x=a?.data[key],y=b?.data[key];
+  if(!hasSeveralClients&&(x||y)&&(!x||!y||guideTextKey(x)===guideTextKey(y))){data[key]=x||y;needsCheck[key]=true;}
+  else if(x||y)flagged[key]=true;
+ }
+ return {...base,raw:a?.raw||b?.raw||"",data,needsCheck,flagged,hasSeveralClients};
+}
+
+function readDomicileOcr(page){
+ const lines=String(page?.text||"").split(/\r?\n/).map(row=>row.trim().replace(/^[|!¡\[\]_]+\s*/u,"").replace(/\s+/g," ")).filter(Boolean);
+ const label=/\b(?:re)?cibir\s+en\s+domicili[o0]\s*[:：.\s-]*/iu;
+ const matches=lines.map((row,i)=>row.match(label)?i:-1).filter(i=>i>=0);
+ if(!matches.length)return null;
+ if(matches.length>1)return {data:{},hasSeveralClients:true,raw:""};
+ const i=matches[0], start=lines[i].slice(lines[i].search(label)).replace(label,"").trim(), data={};
+ const phoneHead=/\b(?:al\s+)?(?:tel(?:[eé]fono)?\.?|cel(?:ular)?\.?)\s*[:：.\s-]*/iu;
+ const allowed=/^[\p{L}\p{M}\p{N} .,;:#º°()/'’+-]+$/u;
+ const isOther=/\b(?:ejecutiv[oa]|televentas|extensi[oó]n|copia de|dui|nit|departamento de ventas|firma)\b/iu;
+ const addressParts=[];
+ for(let j=i;j<Math.min(lines.length,i+4);j++){
+  let row=j===i?start:lines[j];
+  if(!row)continue;
+  if(isOther.test(row))break;
+  const m=row.match(phoneHead);
+  if(m){
+   const part=row.slice(0,m.index).trim().replace(/[,;]$/,"").trim();
+   if(part&&allowed.test(part)&&!/^\d+$/.test(part))addressParts.push(part);
+   const rest=row.slice(m.index+m[0].length).trim();
+   const candidate=rest||lines[j+1]||"";
+   const numbers=[...candidate.matchAll(/(?<!\d)(?:(?:\+?503)[ -]?)?([267]\d{3})[ -]?(\d{4})(?!\d)/g)];
+   if(numbers.length===1&&(!rest?/^(?:(?:\+?503)[ -]?)?[267]\d{3}[ -]?\d{4}\b/.test(candidate):true))data.phone=numbers[0][1]+numbers[0][2];
+   break;
+  }
+  // Stop before the next table cell, account number or salesperson.
+  if(!allowed.test(row)||/\d{7,}/.test(row)||/^(?:c[oó]digo|nombre|cliente|[uú]ltimo|referencia|fecha)\b/iu.test(row))break;
+  addressParts.push(row);
+ }
+ const address=addressParts.join(" ").replace(/\s+([,.;])/g,"$1").replace(/[,;\s]+$/,"");
+ if(address.length>=12&&address.length<=200&&/\b(?:urb\b|urbanizaci[oó]n|residencial|colonia|calle|avenida|block|bloque|barrio|pasaje|cant[oó]n)\b/iu.test(address))data.address=address;
+ const names=new Map();
+ for(const row of lines){
+  const m=row.match(/^(?:nombre del cliente|cliente|destinatario|titular)\s*[:：]\s*([\p{L}][\p{L}\p{M} .'-]{4,85})$/iu);
+  if(m&&!isOther.test(m[1])&&m[1].trim().split(/\s+/).length>=2)names.set(guideTextKey(m[1]),m[1].trim());
+ }
+ if(names.size>1)return {data:{},hasSeveralClients:true,raw:""};
+ if(names.size===1)data.name=[...names.values()][0];
+ return {data,hasSeveralClients:false,raw:lines.slice(i,i+addressParts.length+2).filter(row=>!isOther.test(row)).join("\n")};
+}
+function rotateOcrPixels(image,clockwise){
+ if(!image.getContext||Math.min(image.width,image.height)<50)return null;
+ const c=document.createElement("canvas");
+ c.width=image.height;c.height=image.width;
+ const g=c.getContext("2d");if(!g)return null;
+ g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+ if(clockwise){g.translate(c.width,0);g.rotate(Math.PI/2)}
+ else{g.translate(0,c.height);g.rotate(-Math.PI/2)}
+ g.drawImage(image,0,0);return c;
+}
+function ocrConsigneeSection(image,page){
+ if(!image.getContext)return null;
+ const words=guideWords(page),header=words.find(w=>/^CONSIGNA[TI][A-Z0-9]{3,7}$/.test(w.key))?.bbox;
+ if(!header)return null;
+ const size=header.y1-header.y0, anchor=words.find(w=>/^RAZ[O0]N$/.test(w.key)&&w.bbox.y0>=header.y0&&Math.abs(w.bbox.x0-header.x0)<size*5)?.bbox;
+ const x=Math.max(0,Math.round(Math.min(header.x0,anchor?.x0??header.x0)-size*3)),y=Math.max(0,Math.round(header.y0-size*.55));
+ const w=Math.min(image.width-x,Math.round((header.x1-header.x0)*4.9)),h=Math.min(image.height-y,Math.round(size*18.5));
+ if(w<100||h<70||w*h>image.width*image.height*.93)return null;
+ const c=document.createElement("canvas");c.width=w;c.height=h;
+ const g=c.getContext("2d");if(!g)return null;
+ g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(image,x,y,w,h,0,0,w,h);
+ return c;
+}
+async function recoverOcrReview(worker,image,main,base,watch,onRecovery){
+ const home=readDomicileOcr(main);
+ if(home?.hasSeveralClients||home?.data.address&&home?.data.phone)return mergeCorrespondence(base,home,null);
+ const correspondence=readCorrespondenceOcr(main);
+ if(correspondence?.hasSeveralClients)return mergeCorrespondence(base,correspondence,null);
+ if(correspondence?.data.name&&correspondence?.data.address)return mergeCorrespondence(base,correspondence,null);
+ if(!home&&!correspondence&&(base.hasSeveralClients||["name","phone","address"].every(key=>base.data[key])))return base;
+ const initialDraft=labeledOcrDraft(main);
+ if(!correspondence&&initialDraft.hasSeveralClients&& !shippingGuide(main))return {...base,data:{},hasSeveralClients:true};
+ onRecovery();
+ await watch(worker.setParameters({tessedit_pageseg_mode:"11",tessedit_char_whitelist:""}));
+ const {data:extra}=await watch(worker.recognize(contrastOcrImage(image),{},{text:true,blocks:true}));
+ const extraHome=readDomicileOcr(extra);
+ if(home||extraHome)return mergeCorrespondence(base,home,extraHome);
+ const otherCorrespondence=readCorrespondenceOcr(extra);
+ if(correspondence||otherCorrespondence)return mergeCorrespondence(base,correspondence,otherCorrespondence);
+ const alternate=labeledOcrDraft(extra);
+ if(alternate.hasSeveralClients&&!shippingGuide(extra))return {...base,data:{},hasSeveralClients:true};
+ const out={...base,data:{...base.data},flagged:{...base.flagged},needsCheck:{}};
+ if(!out.raw.trim()&&extra.text?.trim())out.raw=extra.text.trim();
+ for(const key of ["name","phone","address"]){
+  if(out.data[key]||initialDraft.conflicts[key]||alternate.conflicts[key])continue;
+  const a=initialDraft.data[key],b=alternate.data[key];
+  if(a&&b&&guideTextKey(a)!==guideTextKey(b))continue;
+  if(!a&&!b)continue;
+  out.data[key]=a||b;out.needsCheck[key]=true;out.flagged[key]=false;
+  if(key==="address")out.addressNeedsLocation=initialDraft.addressNeedsLocation||alternate.addressNeedsLocation;
+ }
+ if(!out.data.address&&!initialDraft.conflicts.address&&!alternate.conflicts.address){
+  const section=ocrConsigneeSection(image,main)||ocrConsigneeSection(image,extra);
+  if(section){
+   await watch(worker.setParameters({tessedit_pageseg_mode:"6"}));
+   const {data:local}=await watch(worker.recognize(contrastOcrImage(section),{},{text:true,blocks:true}));
+   const draft=labeledOcrDraft(local);
+   if(!draft.hasSeveralClients&&!draft.conflicts.address){
+    const candidate=draft.data.address||cropGuideStreet(local);
+    if(candidate&&candidate.split(/\s+/).length>=4){
+     out.data.address=candidate;out.flagged.address=false;out.needsCheck.address=true;
+     out.addressNeedsLocation=draft.addressNeedsLocation||!draft.data.address;
+    }
+   }
+  }
+ }
+ // A sideways sheet can look like unrelated symbols in the first pass.
+ // Rotate only when neither pass yielded a strong contact field.
+ const readable=["name","phone","address"].filter(k=>out.data[k]).length;
+ if(readable<=1&&!shippingGuide(main)&&!shippingGuide(extra)){
+  await watch(worker.setParameters({tessedit_pageseg_mode:"6",tessedit_char_whitelist:""}));
+  for(const clockwise of [false,true]){
+   const rotated=rotateOcrPixels(image,clockwise);if(!rotated)break;
+   const {data:turned}=await watch(worker.recognize(contrastOcrImage(rotated),{},{text:true,blocks:true}));
+   const r=readDomicileOcr(turned)||readCorrespondenceOcr(turned);
+   if(r?.hasSeveralClients)return mergeCorrespondence(base,r,null);
+   if(r&&(r.data.address||r.data.phone))return mergeCorrespondence(base,r,null);
+   const d=labeledOcrDraft(turned);
+   if(!d.hasSeveralClients&&["name","phone","address"].filter(k=>d.data[k]).length>=2&&d.data.address){
+    return mergeCorrespondence(base,{...d,raw:turned.text||""},null);
+   }
+  }
+ }
+ return out;
+}
 let ocrJob=null,ocrPhotoUrl=null,ocrLoad=null;
 function toggleOcrBusy(busy){$("ocrPhoto").disabled=busy;$("ocrGallery").disabled=busy;$("ocrRecrop").hidden=busy||!cropFile;$("ocrCancel").hidden=!busy}
 function clearOcrPreview(){if(ocrPhotoUrl)URL.revokeObjectURL(ocrPhotoUrl);ocrPhotoUrl=null;$("ocrImage").removeAttribute("src");$("ocrImage").hidden=true;$("ocrReview").hidden=true;if($("ocrDetails"))$("ocrDetails").open=false;$("ocrRaw").textContent="";for(const [id] of Object.values(OCR_FIELDS)){$(id).value="";$(id+"Hint").textContent="";}}
@@ -805,16 +1045,24 @@ async function runOcr(file,{cropped=false}={}){
   status.textContent="Leyendo fotografía…";
   const {data}=await watch(worker.recognize(image,{}, {text:true,blocks:true}));
   if(ocrJob!==job)return;
-  const result=cropped?await readCroppedOcr(worker,image,data,watch):shippingGuide(data)?await readShippingGuide(worker,image,data,watch):readClientOcr(data||{});
+  const base=cropped?await readCroppedOcr(worker,image,data,watch):shippingGuide(data)?await readShippingGuide(worker,image,data,watch):readClientOcr(data||{});
+  if(ocrJob!==job)return;
+  let result=base;
+  try{result=await recoverOcrReview(worker,image,data,base,watch,()=>{status.textContent="Buscando campos que quedaron vacíos…"});}
+  catch(e){if(ocrJob!==job)return;/* Keep the first result if a second pass fails. */}
   if(ocrJob!==job)return;
   $("ocrRaw").textContent=result.raw.trim()||"No se encontró texto legible.";
   for(const [key,[id,,label]] of Object.entries(OCR_FIELDS)){
    const input=$(id);input.value=result.data[key]||"";input.placeholder=result.flagged[key]?"Revisar con la foto":"No detectado";
-   $(id+"Hint").textContent=result.flagged[key]?"Sin sugerencia: texto dudoso o varias coincidencias.":"";
+   $(id+"Hint").textContent=result.needsCheck?.[key]?"Sugerencia de una segunda lectura. Comparala con la foto antes de usarla.":result.flagged[key]?"Sin sugerencia: texto dudoso o varias coincidencias.":"";
   }
   $("ocrWarnings").textContent=result.hasSeveralClients?"La foto parece contener varios clientes. Usá una foto con una sola ficha.":result.addressNeedsLocation?"Revisá que la dirección incluya ciudad y departamento. No se guardó nada.":Object.values(result.flagged).some(Boolean)?"Algunos campos no se pudieron verificar. Completalos con la foto; si viene de una pantalla, probá con una captura directa. No se guardó nada.":"Revisá los campos y completá los que falten. La lectura no guarda datos.";
   $("ocrApply").disabled=result.hasSeveralClients;
-  $("ocrReview").hidden=false;status.textContent=Object.values(result.data).some(Boolean)?"Lectura lista para revisar.":cropped?"No pude verificar datos en este recorte. Ajustá el marco para incluir las etiquetas o probá leer la foto completa.":"No pude verificar datos en la foto. Podés completar la ficha manualmente.";
+  $("ocrReview").hidden=false;
+  const count=Object.values(result.data).filter(Boolean).length;
+  $("ocrDetails").open=!count;
+  $("ocrReview").scrollIntoView?.({block:"nearest"});
+  status.textContent=result.hasSeveralClients?"Detecté más de un cliente. Usá una foto con una sola ficha.":count?count+" campo(s) para revisar. No se guardó nada.":!result.raw.trim()?"No pude leer texto en esta foto. Probá con más luz o con una captura directa.":cropped?"No pude verificar datos en este recorte. Ajustá el marco para incluir las etiquetas o probá leer la foto completa.":"No pude verificar datos en la foto. Podés completar la ficha manualmente.";
  }catch(e){if(ocrJob===job){clearOcrPreview();status.textContent=e.message||"No se pudo leer la fotografía. Podés completar los campos manualmente.";}}finally{
   ended=true;clearTimeout(timer);close(worker);
   if(ocrJob===job){ocrJob=null;toggleOcrBusy(false)}

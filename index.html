@@ -46,10 +46,21 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
 .ocr-crop-adjust{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
 #ocrCropPanel .ocr-crop-adjust input{padding:0;min-height:25px;accent-color:#007457}
 
+.app.map-unavailable #map,.app.map-unavailable .maptools,.app.map-unavailable .grab,.app.map-unavailable #collapse{display:none!important}
+.app.map-unavailable .panel,.app.map-unavailable .panel.collapsed{flex:1;min-height:0;max-height:none;border-radius:0}
+#mapNotice{margin:8px 12px}
+#mapNotice[hidden],#addressMap[hidden],.app:not(.route-mode) #mapNotice{display:none!important}
+#tabProtection{max-width: min(92vw, 420px);padding:20px;color:var(--ink,#243954);background:var(--paper,#f2f6fb);border:1px solid var(--line,#c8d4e1);border-radius:14px}
+#tabProtection::backdrop{background:rgba(19,34,53,.55)}
 </style>
 </head>
 <body>
-<div class="app route-mode">
+<dialog id="tabProtection" aria-labelledby="tabProtectionTitle" aria-describedby="tabProtectionText">
+  <h2 id="tabProtectionTitle">Protección de cambios</h2>
+  <p id="tabProtectionText" role="status">Comprobando si el Gestor está abierto en otra pestaña…</p>
+  <button class="btn primary" id="tabProtectionRetry" type="button" hidden>Reintentar</button>
+</dialog>
+<div class="app route-mode" inert>
 <header class="top"><button class="menu-trigger" id="menuOpen" aria-label="Abrir menú" title="Menú">☰</button><div class="brandwrap"><div class="brand">GESTOR DE ENTREGAS</div><div class="sub">CLIENTES · DIRECCIONES · ENTREGAS</div></div></header>
 <div class="drawer-scrim" id="drawerScrim"></div>
 <aside class="drawer" id="drawer" aria-label="Menú principal" aria-hidden="true">
@@ -70,6 +81,7 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
   <div class="drawer-foot">Gestión sencilla de clientes y entregas</div>
 </aside>
 <div id="map"></div>
+<p id="mapNotice" class="validation-status error" role="status" hidden>El mapa no se pudo cargar. Podés abrir tus registros y agregar destinos por coordenadas. Para recuperar el mapa, revisá la conexión y recargá la página.</p>
 <div class="maptools"><button id="gpsBtn" title="Usar mi GPS">◎</button><button id="zoomIn" title="Acercar">+</button><button id="zoomOut" title="Alejar">−</button></div>
 <section class="panel" id="panel">
 <div class="grab" id="grab"></div>
@@ -110,7 +122,7 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
   <div class="addbox clientform">
     <div class="addtitle">NUEVO CLIENTE</div>
     <label class="fieldlabel" for="newClientName">Nombre *</label><input id="newClientName" placeholder="Nombre del cliente" autocomplete="name">
-    <label class="fieldlabel" for="newClientPhone">Teléfono</label><input id="newClientPhone" placeholder="Teléfono" inputmode="tel" autocomplete="tel">
+    <label class="fieldlabel" for="newClientPhone">Teléfono (opcional)</label><input id="newClientPhone" type="tel" placeholder="8 dígitos en El Salvador" inputmode="tel" autocomplete="tel" aria-describedby="newClientPhoneHelp"><p id="newClientPhoneHelp" class="hint">Para un número de otro país, ingresá + y el código del país.</p>
     <label class="fieldlabel" for="newClientNotes">Observaciones</label><textarea id="newClientNotes" placeholder="Notas generales del cliente"></textarea>
     <div class="sectionlabel">PRIMERA DIRECCIÓN (OPCIONAL)</div>
     <select id="newAddressLabel"><option>Casa</option><option>Trabajo</option><option>Negocio</option><option>Familiar</option><option>Otro</option></select>
@@ -119,6 +131,12 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
     <input id="newAddressCoords" placeholder="Coordenadas opcionales: 13.70, -89.20"><div class="quick"><button type="button" class="btn light" id="locateClientAddress">📍 Buscar o marcar dirección en mapa</button></div>
     <div class="quick"><button class="btn primary" id="saveClientBtn">Guardar cliente</button><label class="btn light" for="ocrPhoto">📷 Leer ficha con cámara</label><input id="ocrPhoto" class="hidden" type="file" accept="image/*" capture="environment"><label class="btn light" for="ocrGallery">Elegir imagen</label><input id="ocrGallery" class="hidden" type="file" accept="image/*"></div>
     <div class="hint">La lectura por cámara es una ayuda: revisá y corregí los campos antes de guardar. Se procesa en el dispositivo cuando el navegador y la conexión lo permiten.</div>
+    <section id="clientDuplicateChoice" class="modulebox" hidden aria-labelledby="clientDuplicateTitle">
+      <b id="clientDuplicateTitle">Encontré fichas con el mismo nombre o teléfono</b>
+      <p class="hint">Si es otra persona, creá una ficha separada. Si elegís actualizar, se respetarán el nombre y el teléfono ya registrados en esa ficha.</p>
+      <label for="clientDuplicateTarget">Elegir ficha existente</label><select id="clientDuplicateTarget"></select>
+      <div class="quick"><button type="button" class="btn primary" id="clientDuplicateSeparate">Crear cliente distinto</button><button type="button" class="btn light" id="clientDuplicateUpdate">Actualizar ficha elegida</button><button type="button" class="btn light" id="clientDuplicateCancel">Cancelar</button></div>
+    </section>
     <div id="ocrStatus" class="clientinfo" aria-live="polite"></div>
     <section id="ocrCropPanel" class="modulebox" hidden aria-labelledby="ocrCropTitle">
       <b id="ocrCropTitle">Recortar foto antes de leer</b>
@@ -180,7 +198,7 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
  <div id="backupPeriodDates" hidden><label>Desde<input type="date" id="backupFrom"></label><label>Hasta<input type="date" id="backupTo"></label></div>
  <div class="quick"><button class="btn primary" type="button" data-backup-kind="estadisticas" data-backup-format="xlsx">Descargar estadísticas en Excel</button><button class="btn light" type="button" data-backup-kind="estadisticas" data-backup-format="pdf">Descargar estadísticas en PDF</button></div>
  <p id="backupLast" aria-live="polite"></p>
- <details><summary>Importar un respaldo antiguo</summary><p class="hint">Solo para copias antiguas en JSON. Combina registros sin eliminar los actuales. Los archivos de Excel y PDF son de consulta; esta versión no los importa.</p><label>Elegir respaldo antiguo<input type="file" id="importBackup" accept=".json,application/json"></label></details>
+ <details><summary>Importar un respaldo antiguo</summary><p class="hint">Solo para copias antiguas en JSON. Combina registros sin eliminar los actuales ni cambiar si la ruta está abierta o cerrada. Los archivos de Excel y PDF son de consulta; esta versión no los importa.</p><label>Elegir respaldo antiguo<input type="file" id="importBackup" accept=".json,application/json"></label><p id="importBackupStatus" role="status" aria-live="polite"></p></details>
 </div></div>
 <div id="settingsView" hidden><div class="modulebox settingsbox">
 <h3>Unidad de distancia</h3><label for="distanceUnit">Unidad de medida</label><select id="distanceUnit"><option value="km">Kilómetros (km)</option><option value="mi">Millas (mi)</option></select>
@@ -201,22 +219,81 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
 "use strict";
 const $=id=>document.getElementById(id);
 const CENTER=[13.7167,-89.3667], STORE="rutas_lourdes_v3";
-let routeClosed=false,routeArchive=[];let map,origin=null,stops=[],history=[],places=[],clients=[],markers=[],routeLine=null,pickMode=false,lastToast,selectedRouteIndex=-1;
+let routeClosed=false,routeArchive=[],routeRevision=0,destinationSearch=null;let map,origin=null,stops=[],history=[],places=[],clients=[],markers=[],routeLine=null,pickMode=false,lastToast,selectedRouteIndex=-1;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(msg){$("toast").textContent=msg;$("toast").classList.remove("hidden");clearTimeout(lastToast);lastToast=setTimeout(()=>$("toast").classList.add("hidden"),2800)}
-function save(){try{localStorage.setItem(STORE,JSON.stringify({stops,history,places,clients,origin,routeClosed,routeArchive}))}catch(e){toast("No se pudo guardar en este dispositivo")}}
-function load(){try{let d=JSON.parse(localStorage.getItem(STORE)||"{}");stops=Array.isArray(d.stops)?d.stops:[];history=Array.isArray(d.history)?d.history:[];places=Array.isArray(d.places)?d.places:[];clients=Array.isArray(d.clients)?d.clients:[];origin=d.origin||null;routeClosed=!!d.routeClosed;routeArchive=Array.isArray(d.routeArchive)?d.routeArchive:[]}catch(e){}}
+let loadedStore=null,loadedPrefs=null,sessionWritable=false,sessionAttempt=false,sessionBooted=false,discardDraftOnRetry=false,releaseTabLock=null;
+function showTabProtection(message,{reload=false,retry=true}={}){
+ sessionWritable=false;discardDraftOnRetry=reload;
+ document.querySelector(".app").inert=true;
+ $("tabProtectionText").textContent=message;
+ const button=$("tabProtectionRetry");
+ button.hidden=!retry;button.textContent=reload?"Recargar datos guardados":"Reintentar";
+ const box=$("tabProtection");
+ if(!box.open)box.showModal();
+ if(retry)button.focus();
+}
+function changedInAnotherTab(){
+ showTabProtection("Otra pestaña cambió los datos guardados. Para no sobrescribirlos, esta pestaña dejó de guardar. Recargá para ver la última versión.",{reload:true});
+}
+function save(){
+ if(!sessionWritable)return false;
+ try{
+  if(localStorage.getItem(STORE)!==loadedStore){changedInAnotherTab();return false;}
+  const next=JSON.stringify({stops,history,places,clients,origin,routeClosed,routeArchive});
+  localStorage.setItem(STORE,next);loadedStore=next;return true;
+ }catch(e){toast("No se pudo guardar en este dispositivo");return false;}
+}
+function load(){try{loadedStore=localStorage.getItem(STORE);let d=JSON.parse(loadedStore||"{}");stops=Array.isArray(d.stops)?d.stops:[];history=Array.isArray(d.history)?d.history:[];places=Array.isArray(d.places)?d.places:[];clients=Array.isArray(d.clients)?d.clients:[];origin=d.origin||null;routeClosed=!!d.routeClosed;routeArchive=Array.isArray(d.routeArchive)?d.routeArchive:[]}catch(e){}}
 function dist(a,b){let R=6371,rad=x=>x*Math.PI/180,d1=(b.lat-a.lat)*Math.PI/180,d2=(b.lng-a.lng)*Math.PI/180,x=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function fmtKm(n){let mi=prefs.unit==="mi",v=mi?n/1.609344:n;return new Intl.NumberFormat(undefined,{maximumFractionDigits:1,minimumFractionDigits:v===0?0:1}).format(v)+(mi?" mi":" km")}
-function initMap(){map=L.map("map",{zoomControl:false}).setView(CENTER,14);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);map.on("click",e=>{if(!pickMode)return;pickMode=false;addStop({lat:e.latlng.lat,lng:e.latlng.lng,name:"Destino marcado manualmente",_editablePreview:true});map.setView(e.latlng,17);toast("Punto manual agregado a la ruta")})}
+function initMap(){
+ try{
+  if(typeof window.L?.map!=="function")throw Error("Mapa no disponible");
+  map=L.map("map",{zoomControl:false});map.setView(CENTER,14);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  map.on("click",e=>{
+   if(!pickMode)return;
+   pickMode=false;
+   if(!addStop({lat:e.latlng.lat,lng:e.latlng.lng,name:"Destino marcado manualmente",_editablePreview:true}))return;
+   map.setView(e.latlng,17);toast("Punto manual agregado a la ruta");
+  });
+ }catch(e){
+  try{map?.remove()}catch{}
+  map=null;
+  document.querySelector(".app").classList.add("map-unavailable");
+  $("mapNotice").hidden=false;
+ }
+}
+function syncRouteControls(){
+ $("finishRoute").hidden=routeClosed;$("resumeRoute").hidden=!routeClosed;
+ $("addBtn").disabled=routeClosed||!!destinationSearch;
+ $("pickBtn").disabled=routeClosed||!map;
+ $("showAllBtn").disabled=!map;
+ $("optimizeBtn").disabled=routeClosed;
+}
+function viewMapPoint(point,text){
+ if(!map){toast("El mapa no está disponible. Las coordenadas se conservan.");return;}
+ showView("route");map.setView([point.lat,point.lng],17);
+ L.popup().setLatLng([point.lat,point.lng]).setContent(esc(text)).openOn(map);
+}
+function routeChanged(){
+ routeRevision++;pickMode=false;
+ if(!destinationSearch)return;
+ destinationSearch=null;
+ const status=$("validationStatus");
+ status.className="validation-status error";
+ status.textContent="La ruta se cerró durante la búsqueda. No se agregó ningún destino.";
+ $("addBtn").textContent="Validar ubicación";
+}
 function clearMap(){markers.forEach(m=>map.removeLayer(m));markers=[];if(routeLine){map.removeLayer(routeLine);routeLine=null}}
 function renderMap(){if(!map)return;clearMap();if(origin){let om=L.marker([origin.lat,origin.lng]).addTo(map).bindPopup("<b>Mi ubicación</b>");markers.push(om)}stops.forEach((p,i)=>{let icon=L.divIcon({className:"",html:`<div class="pin-number">${i+1}</div>`,iconSize:[30,30],iconAnchor:[15,15]});let editable=!!p._editablePreview,m=L.marker([p.lat,p.lng],{icon,draggable:editable}).addTo(map).bindPopup(`<b>${esc(p.clientName||p.name)}</b><br>Destino ${i+1}${editable?"<br><small>Podés arrastrar este punto para corregirlo.</small>":""}`);m.on("click",()=>selectRouteStop(i,false));if(editable)m.on("dragend",ev=>{let ll=ev.target.getLatLng();stops[i].lat=ll.lat;stops[i].lng=ll.lng;save();renderRoute();renderMap();toast("Ubicación corregida y guardada")});markers.push(m)});if(stops.length){let line=[];if(origin)line.push([origin.lat,origin.lng]);stops.forEach(s=>line.push([s.lat,s.lng]));routeLine=L.polyline(line,{color:"#138A72",weight:4,opacity:.8,dashArray:"7 7"}).addTo(map)}}
-function renderRoute(){$("finishRoute").hidden=routeClosed;$("resumeRoute").hidden=!routeClosed;for(let id of ["addBtn","pickBtn","optimizeBtn"])$(id).disabled=routeClosed;let box=$("routeList");$("routeTabCount").textContent=stops.length;$("summary").textContent=`${stops.length} destinos · ${routeDistance()}`;if(!stops.length){box.innerHTML='<div class="empty">Todavía no hay destinos.<br>Agregá una dirección o marcá un punto en el mapa.</div>';return}box.innerHTML=stops.map((s,i)=>`<article class="stop"><div class="stophead"><div class="number">${i+1}</div><div style="min-width:0;flex:1"><div class="stopname">${esc(s.clientName||s.name)}</div>${s.pending?'<div class="stopmeta">Pendiente de otro intento</div>':""}${s.clientName?`<div class="stopmeta">${esc(s.name)}</div>`:""}<div class="stopmeta">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}${i===0&&origin?" · "+fmtKm(dist(origin,s)):""}</div>${s.phone?`<div class="clientinfo">Teléfono: ${esc(s.phone)}</div>`:""}${s.reference?`<div class="clientinfo">Referencia: ${esc(s.reference)}</div>`:""}</div></div><div class="actions"><button class="btn" data-a="nav" data-i="${i}">Navegar</button><button class="btn light" data-a="street" data-i="${i}">Street View</button><button class="btn warn" data-a="save" data-i="${i}">Guardar lugar</button><button class="btn primary" data-a="result" data-i="${i}">Registrar resultado</button><button class="btn danger" data-a="delete" data-i="${i}">Eliminar</button></div>${s.phone?`<div class="phoneactions"><a class="btn light" href="tel:${esc(phoneForLink(s.phone))}">Llamar</a><a class="btn primary" href="https://wa.me/${esc(phoneForWhatsApp(s.phone))}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}</article>`).join("")}
+function renderRoute(){syncRouteControls();let box=$("routeList");$("routeTabCount").textContent=stops.length;$("summary").textContent=`${stops.length} destinos · ${routeDistance()}`;if(!stops.length){box.innerHTML='<div class="empty">Todavía no hay destinos.<br>Agregá una dirección o marcá un punto en el mapa.</div>';return}box.innerHTML=stops.map((s,i)=>`<article class="stop"><div class="stophead"><div class="number">${i+1}</div><div style="min-width:0;flex:1"><div class="stopname">${esc(s.clientName||s.name)}</div>${s.pending?'<div class="stopmeta">Pendiente de otro intento</div>':""}${s.clientName?`<div class="stopmeta">${esc(s.name)}</div>`:""}<div class="stopmeta">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}${i===0&&origin?" · "+fmtKm(dist(origin,s)):""}</div>${s.phone?`<div class="clientinfo">Teléfono: ${esc(s.phone)}</div>`:""}${s.reference?`<div class="clientinfo">Referencia: ${esc(s.reference)}</div>`:""}</div></div><div class="actions"><button class="btn" data-a="nav" data-i="${i}">Navegar</button><button class="btn light" data-a="street" data-i="${i}">Street View</button><button class="btn warn" data-a="save" data-i="${i}">Guardar lugar</button><button class="btn primary" data-a="result" data-i="${i}">Registrar resultado</button><button class="btn danger" data-a="delete" data-i="${i}">Eliminar</button></div>${s.phone?`<div class="phoneactions"><a class="btn light" href="tel:${esc(phoneForLink(s.phone))}">Llamar</a><a class="btn primary" href="https://wa.me/${esc(phoneForWhatsApp(s.phone))}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}</article>`).join("")}
 function routeDistance(){if(!stops.length)return fmtKm(0);let total=0,prev=origin;for(let s of stops){if(prev)total+=dist(prev,s);prev=s}return fmtKm(total)}
 function renderHistory(){
  $("deliveriesList").innerHTML=history.length?history.map((h,i)=>`<article class="entry"><div class="entryname">${esc(h.clientName||h.name)}</div><div class="clientinfo">${esc(h.timestamp?new Date(h.timestamp).toLocaleString():h.date||"")} · ${esc(h.status||"Entregada")}</div><div class="clientinfo">Receptor: ${esc(h.receiver||"No registrado")}</div>${h.reason?`<div class="clientinfo">Motivo: ${esc(h.reason)}</div>`:""}<div class="clientinfo">${esc(h.name)}</div><button class="btn light" data-record="${i}">Ver historial</button></article>`).join(""):'<div class="empty">No hay entregas registradas.</div>';
- $("historyTabCount").textContent=history.length;let box=$("historyList");if(!history.length){box.innerHTML='<div class="empty">Aquí aparecerán tus entregas cuando las marques como realizadas.</div>';return}box.innerHTML=history.map((h,i)=>`<article class="entry"><div class="entrytop"><div class="entryname">${esc(h.clientName||h.name)}</div><div class="entrydate">${esc(h.timestamp?new Date(h.timestamp).toLocaleString():h.date||"")}</div></div>${h.clientName?`<div class="stopmeta">${esc(h.name)}</div>`:""}<div class="stopmeta">${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}</div>${h.phone?`<div class="clientinfo">Teléfono: ${esc(h.phone)}</div><div class="phoneactions"><a class="btn light" href="tel:${esc(phoneForLink(h.phone))}">Llamar</a><a class="btn primary" href="https://wa.me/${esc(phoneForWhatsApp(h.phone))}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}${h.reference?`<div class="clientinfo">Referencia: ${esc(h.reference)}</div>`:""}<div class="clientinfo">Estado: ${esc(h.status||"Entregada")} · Receptor: ${esc(h.receiver||"No registrado")}</div>${h.reason?`<div class="clientinfo">Motivo: ${esc(h.reason)}</div>`:""}${(h.corrections||[]).map(c=>`<div class="clientinfo">Corrección ${esc(c.date)}: ${esc(c.field)}: ${esc(c.before)} → ${esc(c.after)}</div>`).join("")}<div class="actions"><button class="btn light" data-h="view" data-i="${i}">Ver ubicación</button><button class="btn warn" data-h="save" data-i="${i}">Guardar lugar</button><button class="btn warn" data-h="correct" data-i="${i}">Corregir registro</button></div></article>`).join("")}
-function renderPlaces(){$("placesTabCount").textContent=places.length;let box=$("placesList");if(!places.length){box.innerHTML='<div class="empty">Todavía no guardaste lugares.<br>Usá “Guardar lugar” en un destino o una entrega.</div>';return}box.innerHTML=places.map((p,i)=>`<article class="entry"><div class="entryname">${esc(p.clientName||p.name)}</div>${p.clientName?`<div class="stopmeta">${esc(p.name)}</div>`:""}<div class="stopmeta">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>${p.phone?`<div class="clientinfo">Teléfono: ${esc(p.phone)}</div><div class="phoneactions"><a class="btn light" href="tel:${esc(phoneForLink(p.phone))}">Llamar</a><a class="btn primary" href="https://wa.me/${esc(phoneForWhatsApp(p.phone))}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}${p.reference?`<div class="clientinfo">Referencia: ${esc(p.reference)}</div>`:""}<div class="actions"><button class="btn primary" data-p="add" data-i="${i}">Agregar a ruta</button><button class="btn light" data-p="view" data-i="${i}">Ver mapa</button><button class="btn warn" data-p="rename" data-i="${i}">Renombrar</button><button class="btn danger" data-p="delete" data-i="${i}">Eliminar</button></div></article>`).join("")}
+ $("historyTabCount").textContent=history.length;let box=$("historyList");if(!history.length){box.innerHTML='<div class="empty">Aquí aparecerán tus entregas cuando las marques como realizadas.</div>';return}box.innerHTML=history.map((h,i)=>`<article class="entry"><div class="entrytop"><div class="entryname">${esc(h.clientName||h.name)}</div><div class="entrydate">${esc(h.timestamp?new Date(h.timestamp).toLocaleString():h.date||"")}</div></div>${h.clientName?`<div class="stopmeta">${esc(h.name)}</div>`:""}<div class="stopmeta">${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}</div>${h.phone?`<div class="clientinfo">Teléfono: ${esc(h.phone)}</div><div class="phoneactions"><a class="btn light" href="tel:${esc(phoneForLink(h.phone))}">Llamar</a><a class="btn primary" href="https://wa.me/${esc(phoneForWhatsApp(h.phone))}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}${h.reference?`<div class="clientinfo">Referencia: ${esc(h.reference)}</div>`:""}<div class="clientinfo">Estado: ${esc(h.status||"Entregada")} · Receptor: ${esc(h.receiver||"No registrado")}</div>${h.reason?`<div class="clientinfo">Motivo: ${esc(h.reason)}</div>`:""}${(h.corrections||[]).map(c=>`<div class="clientinfo">Corrección ${esc(c.date)}: ${esc(c.field)}: ${esc(c.before)} → ${esc(c.after)}${c.reason?" ("+esc(c.reason)+")":""}</div>`).join("")}<div class="actions"><button class="btn light" data-h="view" data-i="${i}" ${map?"":"disabled"}>Ver ubicación</button><button class="btn warn" data-h="save" data-i="${i}">Guardar lugar</button><button class="btn warn" data-h="correct" data-i="${i}">Corregir registro</button></div></article>`).join("")}
+function renderPlaces(){$("placesTabCount").textContent=places.length;let box=$("placesList");if(!places.length){box.innerHTML='<div class="empty">Todavía no guardaste lugares.<br>Usá “Guardar lugar” en un destino o una entrega.</div>';return}box.innerHTML=places.map((p,i)=>`<article class="entry"><div class="entryname">${esc(p.clientName||p.name)}</div>${p.clientName?`<div class="stopmeta">${esc(p.name)}</div>`:""}<div class="stopmeta">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>${p.phone?`<div class="clientinfo">Teléfono: ${esc(p.phone)}</div><div class="phoneactions"><a class="btn light" href="tel:${esc(phoneForLink(p.phone))}">Llamar</a><a class="btn primary" href="https://wa.me/${esc(phoneForWhatsApp(p.phone))}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}${p.reference?`<div class="clientinfo">Referencia: ${esc(p.reference)}</div>`:""}<div class="actions"><button class="btn primary" data-p="add" data-i="${i}">Agregar a ruta</button><button class="btn light" data-p="view" data-i="${i}" ${map?"":"disabled"}>Ver mapa</button><button class="btn warn" data-p="rename" data-i="${i}">Renombrar</button><button class="btn danger" data-p="delete" data-i="${i}">Eliminar</button></div></article>`).join("")}
 
 function normText(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")}
 function makeId(){return "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -252,23 +329,90 @@ function clearRouteDirectorySelection(){
  address.value="";address.dataset.clientId="";
  renderAddressPicker();
 }
-function renderClients(){let q=normText($("clientSearch")?.value||"");$("clientsTabCount").textContent=clients.length;let list=$("clientsList");if(!clients.length){list.innerHTML='<div class="empty">Todavía no hay clientes en el directorio. Podés registrar uno arriba o agregar un destino con nombre y teléfono.</div>';renderClientPicker();return}let shown=clients.filter(c=>!q||normText(c.name).includes(q)||normText(c.phone).includes(q));if(!shown.length){list.innerHTML='<div class="empty">No encontré clientes con esa búsqueda.</div>';renderClientPicker();return}list.innerHTML=shown.map(c=>`<article class="clientcard" data-client="${esc(c.id)}"><div class="clientcardhead"><div><div class="clientcardname">${esc(c.name)}</div>${c.phone?`<div class="clientinfo">${esc(c.phone)}</div>`:""}${c.notes?`<div class="clientinfo">${esc(c.notes)}</div>`:""}</div><button class="btn light" data-c="edit" data-id="${esc(c.id)}">Editar</button></div><div class="sectionlabel">${c.addresses.length} DIRECCIÓN/ES</div>${c.addresses.map(a=>`<div class="addresscard"><b>${esc(a.label)}</b><div class="clientinfo">${esc(a.text)}</div>${a.reference?`<div class="clientinfo">Referencia: ${esc(a.reference)}</div>`:""}<div class="actions"><button class="btn primary" data-c="route" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">＋ Agregar a la ruta</button><button class="btn light" data-c="map" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">Ver mapa</button><button class="btn light" data-c="editaddr" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">Editar</button><button class="btn danger" data-c="deladdr" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">Quitar dirección</button></div></div>`).join("")}<div class="actions"><button class="btn primary" data-c="addaddr" data-id="${esc(c.id)}">＋ Agregar dirección</button></div></article>`).join("");renderClientPicker()}
-function saveNewClient(){let name=$("newClientName").value.trim();if(!name){toast("El nombre del cliente es obligatorio");$("newClientName").focus();return}let phone=normalizePhone($("newClientPhone").value),key=clientKey(name,phone),existing=clients.find(c=>c.key===key),possible=existing||clients.find(c=>(normText(c.name)===normText(name))||(phone&&normalizePhone(c.phone).replace(/\D/g,"")===phone.replace(/\D/g,"")));if(possible&&!confirm(`Encontré un posible duplicado: ${possible.name}${possible.phone?" · "+possible.phone:""}. ¿Querés actualizar ese registro en lugar de crear otro?`)){return}let c=possible;if(!c){c={id:makeId(),key,name,phone,notes:"",addresses:[]};clients.push(c)}else{if(!c.phone&&phone)c.phone=phone;if(!c.name)c.name=name}let notes=$("newClientNotes").value.trim();if(notes)c.notes=c.notes?c.notes+"\n"+notes:notes;let text=$("newAddressText").value.trim(),ref=$("newAddressRef").value.trim(),coords=$("newAddressCoords").value.trim();if(text){let m=coords.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/),p=null;if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)p={lat:+m[1],lng:+m[2],name:text,reference:ref};else{let match=text.match(/([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7})/i);if(match&&window.OpenLocationCode&&window.OpenLocationCode.isFull(match[1])){let area=window.OpenLocationCode.decode(match[1]);p={lat:(area.latitudeLo+area.latitudeHi)/2,lng:(area.longitudeLo+area.longitudeHi)/2,name:text,reference:ref}}}if(p)addAddressToClient(c,p,$("newAddressLabel").value);else c.addresses.push({id:makeId(),label:$("newAddressLabel").value,text,reference:ref,lat:null,lng:null,plusCode:(text.match(/[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7}/i)||[])[0]||""})}
+function renderClients(){let q=normText($("clientSearch")?.value||"");$("clientsTabCount").textContent=clients.length;let list=$("clientsList");if(!clients.length){list.innerHTML='<div class="empty">Todavía no hay clientes en el directorio. Podés registrar uno arriba o agregar un destino con nombre y teléfono.</div>';renderClientPicker();return}let shown=clients.filter(c=>!q||normText(c.name).includes(q)||normText(c.phone).includes(q));if(!shown.length){list.innerHTML='<div class="empty">No encontré clientes con esa búsqueda.</div>';renderClientPicker();return}list.innerHTML=shown.map(c=>`<article class="clientcard" data-client="${esc(c.id)}"><div class="clientcardhead"><div><div class="clientcardname">${esc(c.name)}</div>${c.phone?`<div class="clientinfo">${esc(c.phone)}</div>`:""}${c.notes?`<div class="clientinfo">${esc(c.notes)}</div>`:""}</div><button class="btn light" data-c="edit" data-id="${esc(c.id)}">Editar</button></div><div class="sectionlabel">${c.addresses.length} DIRECCIÓN/ES</div>${c.addresses.map(a=>`<div class="addresscard"><b>${esc(a.label)}</b><div class="clientinfo">${esc(a.text)}</div>${a.reference?`<div class="clientinfo">Referencia: ${esc(a.reference)}</div>`:""}<div class="actions"><button class="btn primary" data-c="route" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">＋ Agregar a la ruta</button><button class="btn light" data-c="map" data-id="${esc(c.id)}" data-aid="${esc(a.id)}" ${map?"":"disabled"}>Ver mapa</button><button class="btn light" data-c="editaddr" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">Editar</button><button class="btn danger" data-c="deladdr" data-id="${esc(c.id)}" data-aid="${esc(a.id)}">Quitar dirección</button></div></div>`).join("")}<div class="actions"><button class="btn primary" data-c="addaddr" data-id="${esc(c.id)}">＋ Agregar dirección</button></div></article>`).join("");renderClientPicker()}
+function clientDuplicates(name,phone){
+ const n=normText(name);
+ return clients.filter(c=>normText(c.name)===n||!!phone&&readClientPhone(c.phone)===phone);
+}
+function closeClientDuplicateChoice(){ $("clientDuplicateChoice").hidden=true; }
+function showClientDuplicateChoice(matches,key){
+ const sel=$("clientDuplicateTarget");sel.replaceChildren(new Option("Seleccioná una ficha…",""));
+ for(const c of matches){const address=c.addresses?.[0]?.text;sel.add(new Option([c.name,c.phone,address].filter(Boolean).join(" · "),String(c.id)));}
+ $("clientDuplicateUpdate").disabled=true;
+ $("clientDuplicateSeparate").disabled=matches.some(c=>!!readClientPhone(c.phone)&&clientKey(c.name,c.phone)===key);
+ $("clientDuplicateChoice").hidden=false;$("clientDuplicateChoice").scrollIntoView?.({block:"nearest"});
+}
+function saveNewClient(choice="review"){
+ const name=$("newClientName").value.trim();
+ if(!name){toast("El nombre del cliente es obligatorio");$("newClientName").focus();return;}
+ const phone=readClientPhone($("newClientPhone").value);
+ if(phone===null){toast(CLIENT_PHONE_ERROR);$("newClientPhone").focus();return;}
+ const key=clientKey(name,phone),matches=clientDuplicates(name,phone);
+ if(choice==="review"&&matches.length){showClientDuplicateChoice(matches,key);return;}
+ let c=null;
+ if(choice==="update"){
+  const id=$("clientDuplicateTarget").value;c=matches.find(x=>String(x.id)===id)||null;
+  if(!c){toast("Elegí la ficha que querés actualizar");showClientDuplicateChoice(matches,key);return;}
+ }
+ if(choice==="separate"&&matches.some(x=>!!readClientPhone(x.phone)&&clientKey(x.name,x.phone)===key)){
+  toast("Ya existe una ficha con ese mismo nombre y teléfono");return;
+ }
+ const existing=!!c;
+ if(!c){c={id:makeId(),key,name,phone,notes:"",addresses:[]};clients.push(c)}
+ else{if(!c.phone&&phone)c.phone=phone;if(!c.name)c.name=name;c.key=clientKey(c.name,c.phone);}
+ closeClientDuplicateChoice();
+ let notes=$("newClientNotes").value.trim();if(notes)c.notes=c.notes?c.notes+"\n"+notes:notes;let text=$("newAddressText").value.trim(),ref=$("newAddressRef").value.trim(),coords=$("newAddressCoords").value.trim();if(text){let m=coords.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/),p=null;if(m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180)p={lat:+m[1],lng:+m[2],name:text,reference:ref};else{let match=text.match(/([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7})/i);if(match&&window.OpenLocationCode&&window.OpenLocationCode.isFull(match[1])){let area=window.OpenLocationCode.decode(match[1]);p={lat:(area.latitudeLo+area.latitudeHi)/2,lng:(area.longitudeLo+area.longitudeHi)/2,name:text,reference:ref}}}if(p)addAddressToClient(c,p,$("newAddressLabel").value);else c.addresses.push({id:makeId(),label:$("newAddressLabel").value,text,reference:ref,lat:null,lng:null,plusCode:(text.match(/[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7}/i)||[])[0]||""})}
 save();stopOcr("");["newClientName","newClientPhone","newClientNotes","newAddressText","newAddressRef","newAddressCoords"].forEach(id=>$(id).value="");renderClients();toast(existing?"Información agregada al cliente":"Cliente guardado en el directorio")}
-function editClient(id){let c=clients.find(x=>x.id===id);if(!c)return;let n=prompt("Nombre del cliente:",c.name);if(n===null)return;if(!n.trim()){toast("El nombre no puede quedar vacío");return}let ph=prompt("Teléfono:",c.phone||"");if(ph===null)return;let notes=prompt("Observaciones:",c.notes||"");if(notes===null)return;c.name=n.trim();c.phone=normalizePhone(ph);c.notes=notes.trim();c.key=clientKey(c.name,c.phone);save();renderClients();toast("Cliente actualizado")}
+function editClient(id){let c=clients.find(x=>x.id===id);if(!c)return;let n=prompt("Nombre del cliente:",c.name);if(n===null)return;if(!n.trim()){toast("El nombre no puede quedar vacío");return}let ph=prompt("Teléfono (opcional):",c.phone||"");if(ph===null)return;const validPhone=readClientPhone(ph);if(validPhone===null){toast(CLIENT_PHONE_ERROR);return;}let notes=prompt("Observaciones:",c.notes||"");if(notes===null)return;c.name=n.trim();c.phone=validPhone;c.notes=notes.trim();c.key=clientKey(c.name,c.phone);save();renderClients();toast("Cliente actualizado")}
 let addressMap=null,addressMarker=null,addressPoint=null,addressCallback=null,addressSession=0;
-function setAddressPoint(lat,lng,pan=true){if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;addressPoint={lat,lng};if(addressMarker)addressMarker.setLatLng([lat,lng]);else{addressMarker=L.marker([lat,lng],{draggable:true}).addTo(addressMap);addressMarker.on("dragend",()=>{let p=addressMarker.getLatLng();setAddressPoint(p.lat,p.lng,false)})}if(pan)addressMap.setView([lat,lng],17);$("addressStatus").textContent=`Punto seleccionado: ${lat.toFixed(6)}, ${lng.toFixed(6)}. Podés arrastrar el pin.`;$("addressConfirm").disabled=$("addressStreet").disabled=false}
-function openAddressLocator(text,coords,callback){addressSession++;addressCallback=callback;addressPoint=null;$("addressLocator").hidden=false;$("addressQuery").value=text||"";$("addressStatus").textContent="Buscá una dirección o tocá el mapa para marcarla.";$("addressConfirm").disabled=$("addressStreet").disabled=true;$("addressSearch").disabled=false;if(!addressMap){addressMap=L.map("addressMap").setView(CENTER,14);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(addressMap);addressMap.on("click",e=>setAddressPoint(e.latlng.lat,e.latlng.lng))}if(addressMarker){addressMap.removeLayer(addressMarker);addressMarker=null}addressMap.setView(origin?[origin.lat,origin.lng]:CENTER,14);setTimeout(()=>{addressMap.invalidateSize();if(coords&&coords.lat!=null&&coords.lng!=null)setAddressPoint(+coords.lat,+coords.lng)},100)}
+function setAddressPoint(lat,lng,pan=true){
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
+ addressPoint={lat,lng};
+ if(addressMap){
+  if(addressMarker)addressMarker.setLatLng([lat,lng]);
+  else{
+   addressMarker=L.marker([lat,lng],{draggable:true}).addTo(addressMap);
+   addressMarker.on("dragend",()=>{let p=addressMarker.getLatLng();setAddressPoint(p.lat,p.lng,false);});
+  }
+  if(pan)addressMap.setView([lat,lng],17);
+ }
+ $("addressStatus").textContent=`Punto seleccionado: ${lat.toFixed(6)}, ${lng.toFixed(6)}.`+(addressMap?" Podés arrastrar el pin.":" Confirmá las coordenadas antes de guardar.");
+ $("addressConfirm").disabled=$("addressStreet").disabled=false;
+}
+function openAddressLocator(text,coords,callback){
+ const session=++addressSession;addressCallback=callback;addressPoint=null;
+ $("addressLocator").hidden=false;$("addressQuery").value=text||"";
+ $("addressConfirm").disabled=$("addressStreet").disabled=true;$("addressSearch").disabled=false;
+ if(!addressMap&&map){
+  try{
+   addressMap=L.map("addressMap");addressMap.setView(CENTER,14);
+   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(addressMap);
+   addressMap.on("click",e=>setAddressPoint(e.latlng.lat,e.latlng.lng));
+  }catch{
+   try{addressMap?.remove()}catch{}
+   addressMap=null;
+  }
+ }
+ $("addressMap").hidden=!addressMap;
+ $("addressStatus").textContent=addressMap?"Buscá una dirección o tocá el mapa para marcarla.":"El mapa no se pudo cargar. Ingresá coordenadas o usá la búsqueda o tu GPS.";
+ if(addressMarker&&addressMap){addressMap.removeLayer(addressMarker);addressMarker=null;}
+ if(addressMap)addressMap.setView(origin?[origin.lat,origin.lng]:CENTER,14);
+ setTimeout(()=>{
+  if(session!==addressSession)return;
+  addressMap?.invalidateSize();
+  if(coords&&coords.lat!=null&&coords.lng!=null)setAddressPoint(+coords.lat,+coords.lng);
+ },100);
+}
 function closeAddressLocator(){addressSession++;$("addressLocator").hidden=true;addressCallback=null}
 $("addressCancel").onclick=closeAddressLocator;
-$("addressSearch").onclick=async()=>{let session=addressSession,q=$("addressQuery").value.trim();if(!q)return;$("addressSearch").disabled=true;$("addressStatus").textContent="Buscando ubicación…";try{let m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/),p=m?{lat:+m[1],lng:+m[2]}:await parseDestination(q);if(session!==addressSession)return;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)throw Error("Coordenadas inválidas");setAddressPoint(p.lat,p.lng)}catch(e){if(session===addressSession)$("addressStatus").textContent=e.message+". Podés marcar el punto manualmente."}finally{if(session===addressSession)$("addressSearch").disabled=false}};
+$("addressSearch").onclick=async()=>{let session=addressSession,q=$("addressQuery").value.trim();if(!q)return;$("addressSearch").disabled=true;$("addressStatus").textContent="Buscando ubicación…";try{let m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/),p=m?{lat:+m[1],lng:+m[2]}:await parseDestination(q);if(session!==addressSession)return;if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)throw Error("Coordenadas inválidas");setAddressPoint(p.lat,p.lng)}catch(e){if(session===addressSession)$("addressStatus").textContent=e.message+(addressMap?". Podés marcar el punto manualmente.":". Podés ingresar las coordenadas o usar tu GPS.")}finally{if(session===addressSession)$("addressSearch").disabled=false}};
 $("addressGps").onclick=()=>{let session=addressSession;if(!navigator.geolocation){$("addressStatus").textContent="GPS no disponible";return}$("addressStatus").textContent="Buscando GPS…";navigator.geolocation.getCurrentPosition(p=>{if(session===addressSession)setAddressPoint(p.coords.latitude,p.coords.longitude)},()=>{if(session===addressSession)$("addressStatus").textContent="No se pudo obtener GPS. Revisá los permisos."},{enableHighAccuracy:true,timeout:15000})};
 $("addressStreet").onclick=()=>{if(addressPoint)street(addressPoint)};
 $("addressConfirm").onclick=()=>{if(!addressPoint||!addressCallback)return;let cb=addressCallback,p={...addressPoint},text=$("addressQuery").value.trim()||`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;closeAddressLocator();cb(p,text)};
 $("locateClientAddress").onclick=()=>{let m=$("newAddressCoords").value.match(/(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)/);openAddressLocator($("newAddressText").value,m?{lat:+m[1],lng:+m[2]}:null,(p,text)=>{$("newAddressText").value=text;$("newAddressCoords").value=`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;toast("Ubicación confirmada. Guardá el cliente para finalizar.")})};
 function addClientAddress(id){let c=clients.find(x=>x.id===id);if(!c)return;let label=prompt("Etiqueta de la dirección:","Casa");if(label===null)return;let text=prompt("Dirección, enlace o Plus Code:","");if(text===null)return;let ref=prompt("Referencias (opcional):","");if(ref===null)return;openAddressLocator(text,null,(p,t)=>{addAddressToClient(c,{...p,name:t,reference:ref},label.trim()||"Otro");save();renderClients();toast("Dirección agregada")})}
 function editClientAddress(id,aid){let c=clients.find(x=>x.id===id),a=c&&c.addresses.find(x=>x.id===aid);if(!a)return;let label=prompt("Etiqueta:",a.label);if(label===null)return;let text=prompt("Dirección o Plus Code:",a.text);if(text===null)return;let ref=prompt("Referencias:",a.reference||"");if(ref===null)return;openAddressLocator(text,text===a.text?a:null,(p,t)=>{Object.assign(a,{label:label.trim()||"Otro",text:t,reference:ref,lat:p.lat,lng:p.lng,plusCode:(t.match(/[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7}/i)||[])[0]||""});save();renderClients();toast("Dirección actualizada")})}
-function selectRouteStop(i,pan=true){if(i<0||i>=stops.length)return;selectedRouteIndex=i;document.querySelectorAll(".stop").forEach((el,j)=>el.classList.toggle("route-selected",j===i));let el=document.querySelectorAll(".stop")[i];if(el){el.scrollIntoView({block:"nearest",behavior:"smooth"});if(pan)map.setView([stops[i].lat,stops[i].lng],17)}let markerIndex=origin?i+1:i;if(markers[markerIndex])markers[markerIndex].openPopup()}
+function selectRouteStop(i,pan=true){if(i<0||i>=stops.length)return;selectedRouteIndex=i;document.querySelectorAll(".stop").forEach((el,j)=>el.classList.toggle("route-selected",j===i));let el=document.querySelectorAll(".stop")[i];if(el){el.scrollIntoView({block:"nearest",behavior:"smooth"});if(pan)map?.setView([stops[i].lat,stops[i].lng],17)}let markerIndex=origin?i+1:i;if(markers[markerIndex])markers[markerIndex].openPopup()}
 const OCR_FIELDS={
  name:["ocrName","newClientName","Nombre"],phone:["ocrPhone","newClientPhone","Teléfono"],
  address:["ocrAddress","newAddressText","Dirección"],reference:["ocrRef","newAddressRef","Referencia"],
@@ -953,6 +1097,7 @@ async function recoverOcrReview(worker,image,main,base,watch,onRecovery){
  const otherCorrespondence=readCorrespondenceOcr(extra);
  if(correspondence||otherCorrespondence)return mergeCorrespondence(base,correspondence,otherCorrespondence);
  const alternate=labeledOcrDraft(extra);
+ const isGuide=shippingGuide(main)||shippingGuide(extra)||cropGuideEvidence(main,extra);
  if(alternate.hasSeveralClients&&!shippingGuide(extra))return {...base,data:{},hasSeveralClients:true};
  const out={...base,data:{...base.data},flagged:{...base.flagged},needsCheck:{}};
  if(!out.raw.trim()&&extra.text?.trim())out.raw=extra.text.trim();
@@ -960,7 +1105,7 @@ async function recoverOcrReview(worker,image,main,base,watch,onRecovery){
   if(out.data[key]||initialDraft.conflicts[key]||alternate.conflicts[key])continue;
   const a=initialDraft.data[key],b=alternate.data[key];
   if(a&&b&&guideTextKey(a)!==guideTextKey(b))continue;
-  if(!a&&!b)continue;
+  if(!a&&!b||key==="address"&&isGuide&&(!a||!b))continue;
   out.data[key]=a||b;out.needsCheck[key]=true;out.flagged[key]=false;
   if(key==="address")out.addressNeedsLocation=initialDraft.addressNeedsLocation||alternate.addressNeedsLocation;
  }
@@ -972,10 +1117,13 @@ async function recoverOcrReview(worker,image,main,base,watch,onRecovery){
    const draft=labeledOcrDraft(local);
    if(!draft.hasSeveralClients&&!draft.conflicts.address){
     const candidate=draft.data.address||cropGuideStreet(local);
-    if(candidate&&candidate.split(/\s+/).length>=4){
+    // A street-like line from just one OCR pass can contain corrupted locality or ruled-form noise.
+    const independent=[initialDraft.data.address,alternate.data.address].filter(Boolean);
+    if(candidate&&draft.data.address&&independent.some(value=>guideTextKey(value)===guideTextKey(candidate))){
      out.data.address=candidate;out.flagged.address=false;out.needsCheck.address=true;
-     out.addressNeedsLocation=draft.addressNeedsLocation||!draft.data.address;
-    }
+     out.addressNeedsLocation=draft.addressNeedsLocation;
+    }else if(candidate){out.unverifiedAddress=true;out.flagged.address=true;}
+    if(local.text?.trim())out.raw=[out.raw,"Lectura ampliada de la dirección (sin verificar):",guideCleanReview(local.text)].filter(Boolean).join("\n\n");
    }
   }
  }
@@ -1054,13 +1202,13 @@ async function runOcr(file,{cropped=false}={}){
   $("ocrRaw").textContent=result.raw.trim()||"No se encontró texto legible.";
   for(const [key,[id,,label]] of Object.entries(OCR_FIELDS)){
    const input=$(id);input.value=result.data[key]||"";input.placeholder=result.flagged[key]?"Revisar con la foto":"No detectado";
-   $(id+"Hint").textContent=result.needsCheck?.[key]?"Sugerencia de una segunda lectura. Comparala con la foto antes de usarla.":result.flagged[key]?"Sin sugerencia: texto dudoso o varias coincidencias.":"";
+   $(id+"Hint").textContent=result.needsCheck?.[key]?"Sugerencia de una segunda lectura. Comparala con la foto antes de usarla.":key==="address"&&result.unverifiedAddress?"La lectura de la dirección no coincidió. Revisá la foto y escribí la dirección completa.":result.flagged[key]?"Sin sugerencia: texto dudoso o varias coincidencias.":"";
   }
   $("ocrWarnings").textContent=result.hasSeveralClients?"La foto parece contener varios clientes. Usá una foto con una sola ficha.":result.addressNeedsLocation?"Revisá que la dirección incluya ciudad y departamento. No se guardó nada.":Object.values(result.flagged).some(Boolean)?"Algunos campos no se pudieron verificar. Completalos con la foto; si viene de una pantalla, probá con una captura directa. No se guardó nada.":"Revisá los campos y completá los que falten. La lectura no guarda datos.";
   $("ocrApply").disabled=result.hasSeveralClients;
   $("ocrReview").hidden=false;
   const count=Object.values(result.data).filter(Boolean).length;
-  $("ocrDetails").open=!count;
+  $("ocrDetails").open=!count||!!result.unverifiedAddress;
   $("ocrReview").scrollIntoView?.({block:"nearest"});
   status.textContent=result.hasSeveralClients?"Detecté más de un cliente. Usá una foto con una sola ficha.":count?count+" campo(s) para revisar. No se guardó nada.":!result.raw.trim()?"No pude leer texto en esta foto. Probá con más luz o con una captura directa.":cropped?"No pude verificar datos en este recorte. Ajustá el marco para incluir las etiquetas o probá leer la foto completa.":"No pude verificar datos en la foto. Podés completar la ficha manualmente.";
  }catch(e){if(ocrJob===job){clearOcrPreview();status.textContent=e.message||"No se pudo leer la fotografía. Podés completar los campos manualmente.";}}finally{
@@ -1071,6 +1219,7 @@ async function runOcr(file,{cropped=false}={}){
 $("ocrCancel").onclick=()=>stopOcr("Lectura cancelada. No se cambió tu ficha.");
 $("ocrDiscard").onclick=()=>stopOcr("Lectura descartada. No se cambió tu ficha.");
 $("ocrApply").onclick=()=>{
+ $("clientDuplicateChoice").hidden=true;
  let n=0,kept=0;
  for(const [source,target] of Object.values(OCR_FIELDS)){
   const value=$(source).value.trim();if(!value)continue;
@@ -1083,14 +1232,24 @@ $("ocrApply").onclick=()=>{
 
 function render(){renderRoute();renderHistory();renderPlaces();renderClients();renderMap()}
 function showView(v){document.querySelector(".app").classList.toggle("route-mode",v==="route");$("panel").classList.remove("collapsed");document.querySelector(".paneltitle").textContent=({route:"RUTA Y ENTREGAS",history:"HISTORIAL",deliveries:"REGISTRO DE ENTREGAS",places:"LUGARES GUARDADOS",clients:"DIRECTORIO DE CLIENTES",clientRegister:"REGISTRAR CLIENTE",stats:"ESTADÍSTICAS",notifications:"NOTIFICACIONES",backup:"COPIAS DE SEGURIDAD",settings:"CONFIGURACIÓN",account:"MI CUENTA"})[v]||"GESTOR DE ENTREGAS";["route","history","places","clients","clientRegister","deliveries","stats","notifications","backup","settings","account"].forEach(k=>{$(k+"View").hidden=k!==v;let tab=$(k+"Tab");if(tab)tab.classList.toggle("active",k===v)});document.querySelectorAll(".drawer-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$("content").scrollTop=0;refreshModules(v);closeDrawer();if(map)setTimeout(()=>map.invalidateSize(),260)}
+const CLIENT_PHONE_ERROR="Ingresá un teléfono de 8 dígitos, o + y el número internacional. También podés dejarlo vacío.";
+function readClientPhone(raw){
+ const value=String(raw??"").trim();if(!value)return "";
+ if(!/^\+?[\d ().-]+$/.test(value))return null;
+ const digits=value.replace(/\D/g,"");
+ if(value.startsWith("+"))return /^[1-9]\d{6,14}$/.test(digits)&&(!digits.startsWith("503")||digits.length===11)?"+"+digits:null;
+ if(/^503\d{8}$/.test(digits))return "+"+digits;
+ if(/^\d{8}$/.test(digits))return "+503"+digits;
+ return null;
+}
 function normalizePhone(raw){let n=String(raw||"").replace(/[^0-9+]/g,"");if(!n)return "";if(n.startsWith("+"))return n;if(n.startsWith("503")&&n.length===11)return "+"+n;if(n.length===8)return "+503"+n;return n}
 function phoneForLink(raw){return normalizePhone(raw)}
 function phoneForWhatsApp(raw){return normalizePhone(raw).replace(/\D/g,"")}
-function addStop(p,{clearDirectory=false}={}){if(routeClosed){toast("Iniciá una nueva ruta primero");return false;}let fromPlace=!!p._savedPlace,clientName=fromPlace?(p.clientName||""):$("clientNameInput").value.trim(),phone=fromPlace?(p.phone||""):normalizePhone($("clientPhoneInput").value),reference=fromPlace?(p.reference||""):$("clientRefInput").value.trim(),stop={lat:Number(p.lat),lng:Number(p.lng),name:p.name||"Nuevo destino",clientName,phone,reference,_editablePreview:!!p._editablePreview};if(clientName){let key=clientKey(clientName,phone),c=clients.find(x=>x.id===p.clientId)||clients.find(x=>x.key===key);if(!c){c={id:makeId(),key,name:clientName,phone,notes:"",addresses:[]};clients.push(c)}let a=c.addresses.find(x=>x.id===p.addressId)||addAddressToClient(c,{lat:stop.lat,lng:stop.lng,name:stop.name,reference},"Otro");if(a){stop.clientId=c.id;stop.addressId=a.id}}if(history.some(h=>h.status==="No completada"&&!h.verifiedAt&&/direcci|localiz/i.test(h.reason||"")&&((stop.addressId&&h.addressId===stop.addressId)||Math.abs(h.lat-stop.lat)<0.00015&&Math.abs(h.lng-stop.lng)<0.00015)))alert("Esta dirección tiene una alerta de dificultad. Confirmá las referencias con el cliente antes de salir.");stops.push(stop);if(clearDirectory)clearRouteDirectorySelection();$("clientNameInput").value="";$("clientPhoneInput").value="";$("clientRefInput").value="";save();render();return true}
+function addStop(p,{clearDirectory=false}={}){if(routeClosed){toast("Iniciá una nueva ruta primero");return false;}let fromPlace=!!p._savedPlace,clientName=fromPlace?(p.clientName||""):$("clientNameInput").value.trim(),phone=fromPlace?(p.phone||""):readClientPhone($("clientPhoneInput").value);if(phone===null){toast(CLIENT_PHONE_ERROR);$("clientPhoneInput").focus();return false;}let reference=fromPlace?(p.reference||""):$("clientRefInput").value.trim(),stop={lat:Number(p.lat),lng:Number(p.lng),name:p.name||"Nuevo destino",clientName,phone,reference,_editablePreview:!!p._editablePreview};if(clientName){let key=clientKey(clientName,phone),c=clients.find(x=>x.id===p.clientId)||clients.find(x=>x.key===key);if(!c){c={id:makeId(),key,name:clientName,phone,notes:"",addresses:[]};clients.push(c)}let a=c.addresses.find(x=>x.id===p.addressId)||addAddressToClient(c,{lat:stop.lat,lng:stop.lng,name:stop.name,reference},"Otro");if(a){stop.clientId=c.id;stop.addressId=a.id}}if(history.some(h=>h.status==="No completada"&&!h.verifiedAt&&/direcci|localiz/i.test(h.reason||"")&&((stop.addressId&&h.addressId===stop.addressId)||Math.abs(h.lat-stop.lat)<0.00015&&Math.abs(h.lng-stop.lng)<0.00015)))alert("Esta dirección tiene una alerta de dificultad. Confirmá las referencias con el cliente antes de salir.");stops.push(stop);if(save()===false){load();render();return false;}if(clearDirectory)clearRouteDirectorySelection();$("clientNameInput").value="";$("clientPhoneInput").value="";$("clientRefInput").value="";render();return true}
 function saveAsPlace(p){let name=prompt("Nombre para este lugar:",p.name||"Mi lugar");if(name===null)return;name=name.trim();if(!name){toast("Escribí un nombre");return}places.push({lat:p.lat,lng:p.lng,name,clientName:p.clientName||"",phone:p.phone||"",reference:p.reference||""});save();render();toast("Lugar guardado con los datos del cliente") }
 function navigate(p){window.open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`,"_blank")}
 function street(p){window.open(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lng}`,"_blank")}
-function locate(){if(!navigator.geolocation){toast("Este navegador no permite GPS");return}toast("Buscando tu ubicación…");navigator.geolocation.getCurrentPosition(pos=>{origin={lat:pos.coords.latitude,lng:pos.coords.longitude};save();map.setView([origin.lat,origin.lng],16);renderMap();renderRoute();toast("Ubicación actualizada")},err=>toast("No se pudo obtener GPS. Revisá los permisos."),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
+function locate(){if(!navigator.geolocation){toast("Este navegador no permite GPS");return}toast("Buscando tu ubicación…");navigator.geolocation.getCurrentPosition(pos=>{origin={lat:pos.coords.latitude,lng:pos.coords.longitude};save();map?.setView([origin.lat,origin.lng],16);renderMap();renderRoute();toast("Ubicación actualizada")},err=>toast("No se pudo obtener GPS. Revisá los permisos."),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
 async function geocode(q){let url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=sv&q="+encodeURIComponent(q);let r=await fetch(url,{headers:{"Accept-Language":"es"}});if(!r.ok)throw Error("No se pudo buscar la dirección");let a=await r.json();if(!a.length)throw Error("No encontré esa dirección en El Salvador. Revisá la localidad o agregá más referencias.");let best=a.find(x=>x.type!=="administrative"&&x.type!=="boundary")||a[0];return {lat:+best.lat,lng:+best.lon,name:best.display_name}}
 const MAP_LINK_GUIDE="No pude verificar el pin exacto del enlace. No se agregó ningún destino. Abrí el original y pegá las coordenadas o el Plus Code del pin, o marcá el punto en el mapa.";
 function mapLink(value){
@@ -1160,15 +1319,48 @@ const coords=coordinatePair(q);if(coords)return coords;
 let codeMatch=q.match(/([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,7})/i);
 if(codeMatch&&window.OpenLocationCode){let code=codeMatch[1].toUpperCase();if(window.OpenLocationCode.isFull(code)){let a=window.OpenLocationCode.decode(code);return {lat:(a.latitudeLo+a.latitudeHi)/2,lng:(a.longitudeLo+a.longitudeHi)/2,name:q,detail:"Plus Code completo"}}let context=q.replace(codeMatch[0],"").replace(/[,+]/g," ").trim();if(!context)throw Error("El Plus Code es abreviado. Agregá la localidad o municipio; por ejemplo: PM42+PHX Colón, La Libertad, El Salvador.");let localContext=plusContext(context),near=await geocode(localContext),full=window.OpenLocationCode.recoverNearest(code,near.lat,near.lng),a=window.OpenLocationCode.decode(full);return {lat:(a.latitudeLo+a.latitudeHi)/2,lng:(a.longitudeLo+a.longitudeHi)/2,name:q,detail:"Plus Code abreviado · referencia: "+near.name}}
 let p=await geocode(q);return {lat:p.lat,lng:p.lng,name:q,detail:p.name}}
-async function validateAndAddDestination(){let b=$("addBtn"),raw=$("destinationInput").value.trim(),status=$("validationStatus"),original=$("openOriginalMap");if(b.disabled)return;original.hidden=true;original.removeAttribute("href");if(!raw){toast("Pegá una dirección, Plus Code o enlace");$("destinationInput").focus();return}b.disabled=true;b.textContent="Buscando…";status.className="validation-status";status.textContent="Buscando la ubicación y comprobando que corresponda a El Salvador…";try{let p=await parseDestination(raw);if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)throw Error("La ubicación devuelta no tiene coordenadas válidas.");addStop({...p,_editablePreview:true});$("destinationInput").value="";map.setView([p.lat,p.lng],17);let info=p.detail||"Ubicación localizada";status.className="validation-status ok";status.textContent="Ubicación localizada y agregada a la ruta. "+info+" Podés arrastrar el marcador para ajustar el punto.";let last=markers[markers.length-1];if(last)last.openPopup();toast("Ubicación validada y agregada a la ruta")}catch(e){status.className="validation-status error";status.textContent=e.mapsPinUnverified?e.message:(e.message||"No se pudo validar la ubicación.")+" No se agregó a la ruta. Podés corregir la dirección o marcar el punto manualmente en el mapa.";const link=e.mapsPinUnverified?mapInput(raw):null;if(link){original.href=link.u.href;original.hidden=false}toast(e.message||"No se pudo validar el destino")}finally{b.disabled=false;b.textContent="Validar ubicación"}}
+async function validateAndAddDestination(){
+ const b=$("addBtn"),input=$("destinationInput"),raw=input.value.trim(),status=$("validationStatus"),original=$("openOriginalMap");
+ if(routeClosed||b.disabled||destinationSearch)return;
+ original.hidden=true;original.removeAttribute("href");
+ if(!raw){toast("Pegá una dirección, Plus Code o enlace");input.focus();return;}
+ const request={revision:routeRevision};
+ const current=()=>destinationSearch===request&&request.revision===routeRevision&&!routeClosed;
+ destinationSearch=request;
+ syncRouteControls();b.textContent="Buscando…";status.className="validation-status";
+ status.textContent="Buscando la ubicación y comprobando que corresponda a El Salvador…";
+ try{
+  let p=await parseDestination(raw);
+  if(!current())return;
+  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)throw Error("La ubicación devuelta no tiene coordenadas válidas.");
+  if(!addStop({...p,_editablePreview:true})){
+   status.className="validation-status error";status.textContent="No se agregó ningún destino. Revisá los datos ingresados.";return;
+  }
+  if(input.value.trim()===raw)input.value="";
+  map?.setView([p.lat,p.lng],17);
+  let info=p.detail||"Ubicación localizada";status.className="validation-status ok";
+  status.textContent="Ubicación localizada y agregada a la ruta. "+info+(map?" Podés arrastrar el marcador para ajustar el punto.":"");
+  let last=markers[markers.length-1];if(last)last.openPopup();
+  toast("Ubicación validada y agregada a la ruta");
+ }catch(e){
+  if(!current())return;
+  status.className="validation-status error";
+  status.textContent=e.mapsPinUnverified?e.message:(e.message||"No se pudo validar la ubicación.")+" No se agregó a la ruta. "+(map?"Podés corregir la dirección o marcar el punto manualmente en el mapa.":"Podés corregir la dirección o ingresar las coordenadas.");
+  const link=e.mapsPinUnverified?mapInput(raw):null;
+  if(link){original.href=link.u.href;original.hidden=false;}
+  toast(e.message||"No se pudo validar el destino");
+ }finally{
+  if(destinationSearch===request){destinationSearch=null;syncRouteControls();b.textContent="Validar ubicación";}
+ }
+}
 $("addBtn").onclick=validateAndAddDestination;
 $("destinationInput").addEventListener("input",()=>{const a=$("openOriginalMap");a.hidden=true;a.removeAttribute("href")});
 $("destinationInput").addEventListener("keydown",e=>{if(e.key==="Enter")validateAndAddDestination()});
 $("gpsBtn").onclick=locate;$("myLocationBtn").onclick=locate;
-$("zoomIn").onclick=()=>map.zoomIn();$("zoomOut").onclick=()=>map.zoomOut();
-$("pickBtn").onclick=()=>{pickMode=true;toast("Tocá el punto correcto en el mapa para agregarlo manualmente")};
+$("zoomIn").onclick=()=>map?.zoomIn();$("zoomOut").onclick=()=>map?.zoomOut();
+$("pickBtn").onclick=()=>{if(!map||routeClosed)return;pickMode=true;toast("Tocá el punto correcto en el mapa para agregarlo manualmente")};
 $("optimizeBtn").onclick=async()=>{if(stops.length<2){toast("Agregá al menos dos destinos");return}let remaining=[...stops],ordered=[],current=origin||remaining.shift();if(!origin)ordered.push(current);while(remaining.length){let idx=0,best=Infinity;remaining.forEach((p,i)=>{let d=dist(current,p);if(d<best){best=d;idx=i}});current=remaining.splice(idx,1)[0];ordered.push(current)}stops=ordered;save();render();toast("Ruta ordenada por cercanía")};
-$("showAllBtn").onclick=()=>{let pts=stops.map(s=>[s.lat,s.lng]);if(origin)pts.push([origin.lat,origin.lng]);if(pts.length)map.fitBounds(pts,{padding:[35,35],maxZoom:16})};
+$("showAllBtn").onclick=()=>{let pts=stops.map(s=>[s.lat,s.lng]);if(origin)pts.push([origin.lat,origin.lng]);if(pts.length)map?.fitBounds(pts,{padding:[35,35],maxZoom:16})};
 $("routeList").onclick=e=>{let b=e.target.closest("button[data-a]");if(!b)return;let i=+b.dataset.i,p=stops[i];if(!p)return;switch(b.dataset.a){case"nav":navigate(p);break;case"street":street(p);break;case"save":saveAsPlace(p);break;case"result":{if(routeClosed){toast("Iniciá una nueva ruta primero");return}openResult(p);break;}case"done":{let receiver=prompt("Nombre de quien recibió la entrega:",p.clientName||"");if(receiver===null)return;if(!receiver.trim()){toast("Registrá el nombre del receptor");return}history.unshift({...p,status:"Entregada",receiver:receiver.trim(),timestamp:new Date().toISOString(),date:new Date().toLocaleString(),corrections:[]});stops.splice(i,1);save();render();toast("Entrega registrada en el historial");break;}case"failed":{let reason=prompt("Motivo de entrega no completada: cliente ausente, dirección incorrecta, rechazo, destinatario no localizado u otro.");if(!reason||!reason.trim())return;history.unshift({...p,status:"No completada",reason:reason.trim(),timestamp:new Date().toISOString(),date:new Date().toLocaleString(),corrections:[]});p.pending=true;save();render();toast("Intento registrado; entrega pendiente");break;}case"delete":if(confirm("¿Eliminar este destino de la ruta?")){stops.splice(i,1);save();render()}}};
 let resultStop=null;
 function openResult(p){resultStop=p;$("resultDialog").showModal()}
@@ -1176,16 +1368,21 @@ $("resultCancel").onclick=()=>$("resultDialog").close();
 $("resultDelivered").onclick=()=>recordResult(true);
 $("resultPending").onclick=()=>recordResult(false);
 function recordResult(ok){let p=resultStop,i=stops.indexOf(p);if(i<0||routeClosed)return;let value=prompt(ok?"Nombre de quien recibió la entrega:":"Motivo: cliente ausente, dirección incorrecta, rechazo, destinatario no localizado u otro.",ok?p.clientName||"":"");if(!value?.trim())return;let now=new Date();history.unshift({...p,status:ok?"Entregada":"No completada",...(ok?{receiver:value.trim()}:{reason:value.trim()}),timestamp:now.toISOString(),date:now.toLocaleString(),corrections:[]});if(ok)stops.splice(i,1);else p.pending=true;$("resultDialog").close();save();render();toast(ok?"Entrega registrada":"Intento registrado; entrega pendiente")}
-$("finishRoute").onclick=()=>{if(!confirm("¿Finalizar la ruta? Los destinos restantes se conservarán para otro intento."))return;routeArchive.push({id:makeId(),closedAt:new Date().toISOString(),pending:stops.map(p=>({...p}))});routeClosed=true;stops.forEach(p=>p.pending=true);save();render();toast("Ruta finalizada; pendientes conservados")};
-$("resumeRoute").onclick=()=>{routeClosed=false;save();render();toast("Nueva ruta iniciada con los destinos pendientes")};
+$("finishRoute").onclick=()=>{if(routeClosed||!confirm("¿Finalizar la ruta? Los destinos restantes se conservarán para otro intento."))return;routeArchive.push({id:makeId(),closedAt:new Date().toISOString(),pending:stops.map(p=>({...p}))});routeClosed=true;routeChanged();stops.forEach(p=>p.pending=true);save();render();toast("Ruta finalizada; pendientes conservados")};
+$("resumeRoute").onclick=()=>{if(!routeClosed)return;routeChanged();routeClosed=false;save();render();toast("Nueva ruta iniciada con los destinos pendientes")};
 $("routeList").addEventListener("click",e=>{if(e.target.closest("button"))return;let card=e.target.closest(".stop");if(!card)return;let i=[...$("routeList").children].indexOf(card);if(i>=0)selectRouteStop(i,true)});
-$("historyList").onclick=e=>{let b=e.target.closest("button[data-h]");if(!b)return;let i=+b.dataset.i,h=history[i];if(!h)return;switch(b.dataset.h){case"view":showView("route");map.setView([h.lat,h.lng],17);L.popup().setLatLng([h.lat,h.lng]).setContent(esc(h.name)).openOn(map);break;case"save":saveAsPlace(h);break;case"correct":{let field=prompt("Campo a corregir: receptor, nombre, teléfono, referencia o motivo","receptor");if(field===null)return;let key=({receptor:"receiver",nombre:"clientName","teléfono":"phone",telefono:"phone",referencia:"reference",motivo:"reason"})[field.trim().toLowerCase()];if(!key){toast("Campo no válido");return}let value=prompt("Nuevo valor:",h[key]||"");if(value===null||value===(h[key]||""))return;if(key==="receiver"&&h.status!=="No completada"&&!value.trim()){toast("El receptor no puede quedar vacío");return}let why=prompt("Motivo de la corrección:");if(!why||!why.trim())return;(h.corrections||(h.corrections=[])).push({field,date:new Date().toLocaleString(),timestamp:new Date().toISOString(),before:h[key]||"",after:value+" ("+why.trim()+")"});h[key]=value.trim();save();render();break;}}}
-$("placesList").onclick=e=>{let b=e.target.closest("button[data-p]");if(!b)return;let i=+b.dataset.i,p=places[i];if(!p)return;switch(b.dataset.p){case"add":addStop({...p,_savedPlace:true});showView("route");toast("Lugar agregado a la ruta");break;case"view":showView("route");map.setView([p.lat,p.lng],17);L.popup().setLatLng([p.lat,p.lng]).setContent(esc(p.name)).openOn(map);break;case"rename":{let n=prompt("Nuevo nombre:",p.name);if(n&&n.trim()){p.name=n.trim();save();render()}}break;case"delete":if(confirm("¿Eliminar este lugar guardado?")){places.splice(i,1);save();render()}}};
+$("historyList").onclick=e=>{let b=e.target.closest("button[data-h]");if(!b)return;let i=+b.dataset.i,h=history[i];if(!h)return;switch(b.dataset.h){case"view":viewMapPoint(h,h.name);break;case"save":saveAsPlace(h);break;case"correct":{let field=prompt("Campo a corregir: receptor, nombre, teléfono, referencia o motivo","receptor");if(field===null)return;let key=({receptor:"receiver",nombre:"clientName","teléfono":"phone",telefono:"phone",referencia:"reference",motivo:"reason"})[field.trim().toLowerCase()];if(!key){toast("Campo no válido");return}let value=prompt("Nuevo valor:",h[key]||"");if(value===null||value===(h[key]||""))return;if(key==="phone"){const checked=readClientPhone(value);if(checked===null){toast(CLIENT_PHONE_ERROR);return;}value=checked;}if(key==="receiver"&&h.status!=="No completada"&&!value.trim()){toast("El receptor no puede quedar vacío");return}let why=prompt("Motivo de la corrección:");if(!why||!why.trim())return;(h.corrections||(h.corrections=[])).push({field,date:new Date().toLocaleString(),timestamp:new Date().toISOString(),before:h[key]||"",after:value.trim(),reason:why.trim()});h[key]=value.trim();save();render();break;}}}
+$("placesList").onclick=e=>{let b=e.target.closest("button[data-p]");if(!b)return;let i=+b.dataset.i,p=places[i];if(!p)return;switch(b.dataset.p){case"add":if(addStop({...p,_savedPlace:true})){showView("route");toast("Lugar agregado a la ruta");}break;case"view":viewMapPoint(p,p.name);break;case"rename":{let n=prompt("Nuevo nombre:",p.name);if(n&&n.trim()){p.name=n.trim();save();render()}}break;case"delete":if(confirm("¿Eliminar este lugar guardado?")){places.splice(i,1);save();render()}}};
 $("deliveriesList").onclick=e=>{if(e.target.closest("button[data-record]"))showView("history")};
 $("routeTab").onclick=()=>showView("route");$("historyTab").onclick=()=>showView("history");$("placesTab").onclick=()=>showView("places");$("clientsTab").onclick=()=>showView("clients");
 $("openClientDirectory").onclick=()=>showView("clients");$("openClientRegister").onclick=()=>showView("clientRegister");
-$("saveClientBtn").onclick=saveNewClient;$("clientSearch").addEventListener("input",renderClients);bindCropControls();
-$("clientsList").onclick=e=>{let b=e.target.closest("button[data-c]");if(!b)return;let id=b.dataset.id,c=clients.find(x=>x.id===id);if(!c)return;switch(b.dataset.c){case"edit":editClient(id);break;case"addaddr":addClientAddress(id);break;case"editaddr":editClientAddress(id,b.dataset.aid);break;case"route":addDirectoryStop(c,c.addresses.find(a=>a.id===b.dataset.aid),false,b);break;case"map":{let a=c.addresses.find(x=>x.id===b.dataset.aid);if(a&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)){showView("route");map.setView([a.lat,a.lng],17);L.popup().setLatLng([a.lat,a.lng]).setContent(esc(a.text)).openOn(map)}else toast("Esta dirección todavía no tiene coordenadas");break}case"deladdr":if(confirm("¿Quitar esta dirección del directorio? Las entregas e historial anteriores se conservan.")){c.addresses=c.addresses.filter(a=>a.id!==b.dataset.aid);save();renderClients()}break}};
+$("saveClientBtn").onclick=()=>saveNewClient();
+$("clientDuplicateTarget").onchange=()=>{$("clientDuplicateUpdate").disabled=!$("clientDuplicateTarget").value;};
+$("clientDuplicateUpdate").onclick=()=>saveNewClient("update");
+$("clientDuplicateSeparate").onclick=()=>saveNewClient("separate");
+$("clientDuplicateCancel").onclick=closeClientDuplicateChoice;
+for(const id of ["newClientName","newClientPhone"])$(id).addEventListener("input",closeClientDuplicateChoice);$("clientSearch").addEventListener("input",renderClients);bindCropControls();
+$("clientsList").onclick=e=>{let b=e.target.closest("button[data-c]");if(!b)return;let id=b.dataset.id,c=clients.find(x=>x.id===id);if(!c)return;switch(b.dataset.c){case"edit":editClient(id);break;case"addaddr":addClientAddress(id);break;case"editaddr":editClientAddress(id,b.dataset.aid);break;case"route":addDirectoryStop(c,c.addresses.find(a=>a.id===b.dataset.aid),false,b);break;case"map":{let a=c.addresses.find(x=>x.id===b.dataset.aid);if(a&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)){viewMapPoint(a,a.text)}else toast("Esta dirección todavía no tiene coordenadas");break}case"deladdr":if(confirm("¿Quitar esta dirección del directorio? Las entregas e historial anteriores se conservan.")){c.addresses=c.addresses.filter(a=>a.id!==b.dataset.aid);save();renderClients()}break}};
 function storedAddressPoint(address){
  const toNumber=x=>typeof x==="number"||(typeof x==="string"&&x.trim())?Number(x):NaN;
  const lat=toNumber(address?.lat),lng=toNumber(address?.lng);
@@ -1195,10 +1392,11 @@ const pendingDirectoryStops=new Set();
 async function addDirectoryStop(c,a,fromRoute,button){
  if(!c||!a||button.disabled)return;
  if(routeClosed){toast("Iniciá una nueva ruta primero");return;}
+ const revision=routeRevision;
  const key=JSON.stringify([c.id,a.id]);
  if(pendingDirectoryStops.has(key)){toast("Ya estoy buscando esa dirección");return;}
  const addPoint=point=>{
-  if(routeClosed){toast("Iniciá una nueva ruta primero");return;}
+  if(routeClosed||revision!==routeRevision){toast("La ruta cambió. Volvé a seleccionar la dirección.");return;}
   if(!clients.includes(c)||!c.addresses.includes(a)){toast("La dirección ya no está en el directorio");return;}
   if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return;}
   if(!point){toast("La dirección no tiene coordenadas válidas");return;}
@@ -1221,10 +1419,10 @@ async function addDirectoryStop(c,a,fromRoute,button){
    }catch(_){point=null}finally{clearTimeout(timer)}
   }
   if(point){addPoint(point);return;}
-  if(routeClosed){toast("Iniciá una nueva ruta primero");return;}
+  if(routeClosed||revision!==routeRevision){toast("La ruta cambió. Volvé a seleccionar la dirección.");return;}
   if(!button.isConnected||(fromRoute&&($("routeView").hidden||$("routeClientSelect").value!==String(c.id)||$("routeAddressSelect").value!==String(a.id)))||(!fromRoute&&$("clientsView").hidden)){toast("No encontré la ubicación de esa dirección");return;}
   openAddressLocator(a.text,null,p=>addPoint(storedAddressPoint(p)));
-  $("addressStatus").textContent="No pude ubicar esta dirección automáticamente. Tocá el mapa para marcar el punto o ingresá las coordenadas.";
+  $("addressStatus").textContent="No pude ubicar esta dirección automáticamente. "+(addressMap?"Tocá el mapa para marcar el punto o ingresá las coordenadas.":"El mapa no se pudo cargar. Ingresá las coordenadas o usá tu GPS.");
  }catch(err){toast(err.message||"No pude agregar esa dirección")}finally{
   pendingDirectoryStops.delete(key);button.textContent=label;
   if(fromRoute)renderAddressPicker();else button.disabled=false;
@@ -1239,7 +1437,12 @@ document.querySelectorAll(".drawer-item[data-module]").forEach(b=>b.addEventList
 $("collapse").onclick=()=>$("panel").classList.toggle("collapsed");$("grab").onclick=()=>$("panel").classList.toggle("collapsed");
 
 const PREF=STORE+"_preferences";let prefs={unit:"km",theme:"light",color:"blue",size:"normal",contrast:false,profile:{},pin:null,locked:false};try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREF)||"{}"))}catch(e){}
-function persistPrefs(){localStorage.setItem(PREF,JSON.stringify(prefs))}
+function persistPrefs(){
+ if(!sessionWritable)throw Error("Esta pestaña no tiene permiso para guardar");
+ if(localStorage.getItem(PREF)!==loadedPrefs){changedInAnotherTab();throw Error("Otra pestaña cambió la configuración");}
+ const next=JSON.stringify(prefs);
+ localStorage.setItem(PREF,next);loadedPrefs=next;
+}
 const palette={blue:["Azul","#1D4568"],green:["Verde","#138A72"],purple:["Morado","#7954A1"],orange:["Naranja","#B86420"],gray:["Gris","#536579"]};
 if(prefs.size==="xlarge")prefs.size="large";
 function applyPrefs(){let body=document.body;body.classList.toggle("dark",prefs.theme==="dark");body.classList.toggle("contrast",!!prefs.contrast);body.classList.toggle("small",prefs.size==="small");body.classList.toggle("large",prefs.size==="large");body.classList.remove("xlarge");let c=(palette[prefs.color]||palette.blue)[1];body.style.setProperty("--blue",c);body.style.setProperty("--teal",prefs.color==="blue"?"#138A72":c);$("localLock").hidden=!prefs.locked}
@@ -1247,7 +1450,9 @@ function syncSettings(){ $("distanceUnit").value=prefs.unit;$("textSize").value=
 function previewSettings(){let k=document.querySelector('[name="appColor"]:checked')?.value||"blue",c=palette[k],dark=document.querySelector('[name="appTheme"]:checked')?.value==="dark",p=$("settingsPreview");$("colorName").textContent="Color seleccionado: "+c[0];p.style.background=dark?"#18212e":"#f2f6fb";p.style.color=dark?"#e0e8f0":"#182638";p.querySelectorAll("b,.previewAction").forEach(x=>x.style.background=c[1]);p.style.fontSize=({small:"12px",normal:"14px",large:"17px"})[$("textSize").value];p.style.fontWeight=$("highContrast").checked?"800":"400";$("previewDistance").textContent=new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format($("distanceUnit").value==="mi"?12.5/1.609344:12.5)+" "+$("distanceUnit").value}
 $("settingsView").addEventListener("change",previewSettings);
 function refreshModules(v){if(v==="stats")stats();if(v==="notifications")notices();if(v==="backup")$("backupLast").textContent=prefs.lastBackup?"Última exportación: "+new Date(prefs.lastBackup).toLocaleString():"Sin exportaciones registradas";if(v==="settings")syncSettings();if(v==="account"){for(let k of ["Name","Phone","Email"])$("profile"+k).value=prefs.profile[k]||""}}
-function stats(){let period=$("statPeriod").value;$("statDates").hidden=period!=="custom";let now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);end.setDate(end.getDate()+1);if(period==="week")start.setDate(start.getDate()-6);if(period==="month")start.setDate(1);if(period==="custom"){start=$("statFrom").value?new Date($("statFrom").value+"T00:00:00"):new Date(0);end=$("statTo").value?new Date($("statTo").value+"T00:00:00"):new Date(8640000000000000);if($("statTo").value)end.setDate(end.getDate()+1)}let rows=history.filter(h=>period==="all"||(h.timestamp&&new Date(h.timestamp)>=start&&new Date(h.timestamp)<end)),failed=rows.filter(h=>h.status==="No completada"),ok=rows.length-failed.length,pct=rows.length?Math.round(ok/rows.length*100):0;let count=(a,key)=>{let m=new Map();a.forEach(x=>{let k=key(x);m.set(k,(m.get(k)||0)+1)});return [...m].sort((a,b)=>b[1]-a[1])};let bars=(a,total)=>a.map(([k,n])=>`<p>${esc(k)} · ${n}</p><div class="bar"><i style="width:${total?n/total*100:0}%"></i></div>`).join("")||"<p>Sin registros</p>";$("statResults").innerHTML=`<div class="metrics">${[["Realizadas",ok],["No completadas",failed.length],["Éxito",rows.length?pct+"%":"—"],["Pendientes actuales",stops.length]].map(([k,n])=>`<div class="metric"><strong>${n}</strong>${k}</div>`).join("")}</div><p>Ruta actual estimada: ${esc(routeDistance())} (línea recta)</p><b>Resultados</b>${bars([["Realizadas",ok],["No completadas",failed.length]],rows.length)}<h4>Motivos</h4>${bars(count(failed,h=>h.reason||"Sin motivo"),failed.length)}<h4>Clientes frecuentes</h4>${bars(count(rows.filter(h=>h.status!=="No completada"),h=>h.clientName||"Sin nombre").slice(0,10),ok)}<p class="hint">Los registros antiguos sin fecha ISO solo se incluyen en Todo el historial. No se mide distancia recorrida.</p>`}
+function stats(){let period=$("statPeriod").value;$("statDates").hidden=period!=="custom";const from=$("statFrom").value,to=$("statTo").value;
+ if(period==="custom"&&from&&to&&from>to){$("statResults").innerHTML='<p role="alert">Revisá las fechas: «Desde» no puede ser posterior a «Hasta».</p>';return;}
+ let now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start);end.setDate(end.getDate()+1);if(period==="week")start.setDate(start.getDate()-6);if(period==="month")start.setDate(1);if(period==="custom"){start=$("statFrom").value?new Date($("statFrom").value+"T00:00:00"):new Date(0);end=$("statTo").value?new Date($("statTo").value+"T00:00:00"):new Date(8640000000000000);if($("statTo").value)end.setDate(end.getDate()+1)}let rows=history.filter(h=>period==="all"||(h.timestamp&&new Date(h.timestamp)>=start&&new Date(h.timestamp)<end)),failed=rows.filter(h=>h.status==="No completada"),ok=rows.length-failed.length,pct=rows.length?Math.round(ok/rows.length*100):0;let count=(a,key)=>{let m=new Map();a.forEach(x=>{let k=key(x);m.set(k,(m.get(k)||0)+1)});return [...m].sort((a,b)=>b[1]-a[1])};let bars=(a,total)=>a.map(([k,n])=>`<p>${esc(k)} · ${n}</p><div class="bar"><i style="width:${total?n/total*100:0}%"></i></div>`).join("")||"<p>Sin registros</p>";$("statResults").innerHTML=`<div class="metrics">${[["Realizadas",ok],["No completadas",failed.length],["Éxito",rows.length?pct+"%":"—"],["Pendientes actuales",stops.length]].map(([k,n])=>`<div class="metric"><strong>${n}</strong>${k}</div>`).join("")}</div><p>Ruta actual estimada: ${esc(routeDistance())} (línea recta)</p><b>Resultados</b>${bars([["Realizadas",ok],["No completadas",failed.length]],rows.length)}<h4>Motivos</h4>${bars(count(failed,h=>h.reason||"Sin motivo"),failed.length)}<h4>Clientes frecuentes</h4>${bars(count(rows.filter(h=>h.status!=="No completada"),h=>h.clientName||"Sin nombre").slice(0,10),ok)}<p class="hint">Los registros antiguos sin fecha ISO solo se incluyen en Todo el historial. No se mide distancia recorrida.</p>`}
 function notices(){let list=history.filter(h=>h.status==="No completada"&&/direcci|localiz/i.test(h.reason||"")&&!h.verifiedAt);$("noticeList").innerHTML=`<p>Destinos pendientes: ${stops.length}</p>${list.map(h=>`<div class="entry"><b>${esc(h.clientName||h.name)}</b><p>${esc(h.reason)}</p><p>Confirmá las referencias antes de salir.</p><button class="btn light" data-verify="${history.indexOf(h)}">Marcar verificada</button></div>`).join("")||"<p>No hay alertas de dirección activas.</p>"}`}
 $("noticeList").onclick=e=>{let b=e.target.closest("[data-verify]");if(b&&confirm("¿Confirmaste esta dirección con el cliente?")){history[+b.dataset.verify].verifiedAt=new Date().toISOString();save();notices()}};
 for(let id of ["statPeriod","statFrom","statTo"])$(id).onchange=stats;
@@ -1319,12 +1524,24 @@ function exportDate(value,fallback=""){
  const d=value?new Date(value):null;return d&&!Number.isNaN(+d)?d.toLocaleString():String(fallback||"");
 }
 function exportLocalDay(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
+function exportCorrectionParts(c){
+ const raw=String(c.after??"");
+ if(typeof c.reason==="string")return [raw,c.reason];
+ // Earlier versions appended the reason as a final parenthetical suffix.
+ if(raw.endsWith(")")){let depth=0;for(let i=raw.length-1;i>=0;i--){
+  if(raw[i]===")")depth++;
+  if(raw[i]==="("&&--depth===0){if(i>0&&raw[i-1]===" ")return [raw.slice(0,i-1),raw.slice(i+1,-1)];break;}
+ }}
+ return [raw,""];
+}
 function exportBackupTables(kind){
  if(kind==="clientes")return [
   ["Clientes",[["ID cliente","Nombre","Teléfono principal","Teléfono alternativo","Notas"],...clients.map(c=>[c.id,c.name,String(c.phone||""),String(c.altPhone||c.phone2||""),c.notes])]],
   ["Direcciones",[["ID cliente","ID dirección","Tipo","Dirección","Referencia","Latitud","Longitud","Plus Code"],...clients.flatMap(c=>(c.addresses||[]).map(a=>[c.id,a.id,a.label,a.text,a.reference,a.lat,a.lng,a.plusCode]))]]
  ];
- if(kind==="entregas")return [["Entregas",[["Fecha local","Fecha ISO","Estado","ID cliente","ID dirección","Cliente","Destino","Teléfono","Referencia","Latitud","Longitud","Receptor","Motivo","Verificada el","Archivada el"],...history.map(h=>[exportDate(h.timestamp,h.date),h.timestamp,h.status,h.clientId,h.addressId,h.clientName,h.name,String(h.phone||""),h.reference,h.lat,h.lng,h.receiver,h.reason,exportDate(h.verifiedAt),exportDate(h.archivedAt)])]]];
+ if(kind==="entregas")return [["Entregas",[["Fecha local","Fecha ISO","Estado","ID cliente","ID dirección","Cliente","Destino","Teléfono","Referencia","Latitud","Longitud","Receptor","Motivo","Verificada el","Archivada el"],...history.map(h=>[exportDate(h.timestamp,h.date),h.timestamp,h.status,h.clientId,h.addressId,h.clientName,h.name,String(h.phone||""),h.reference,h.lat,h.lng,h.receiver,h.reason,exportDate(h.verifiedAt),exportDate(h.archivedAt)])]],
+  ["Correcciones",[["Fila de la entrega en Excel","Fecha ISO de entrega","ID cliente","ID dirección","Fecha local de corrección","Fecha ISO de corrección","Campo","Valor anterior","Valor nuevo","Motivo de corrección"],...history.flatMap((h,i)=>(Array.isArray(h.corrections)?h.corrections:[]).filter(c=>c&&typeof c==="object").map(c=>{const [after,reason]=exportCorrectionParts(c);return [i+2,h.timestamp,h.clientId,h.addressId,exportDate(c.timestamp,c.date),c.timestamp,c.field,c.before,after,reason]}))]]
+ ];
  if(kind==="rutas")return [
   ["Rutas",[["ID ruta","Cerrada el","Fecha ISO","Pendientes al cierre"],...routeArchive.map(r=>[r.id,exportDate(r.closedAt),r.closedAt,Array.isArray(r.pending)?r.pending.length:""])]],
   ["Pendientes al cierre",[["ID ruta","Orden registrado","Cliente","Destino","Latitud","Longitud","Referencia"],...routeArchive.flatMap(r=>(Array.isArray(r.pending)?r.pending:[]).map((p,i)=>[r.id,i+1,p.clientName,p.name,p.lat,p.lng,p.reference]))]],
@@ -1374,16 +1591,107 @@ $("backupView").addEventListener("click",e=>{
   else saveExport(exportPdf("Estadísticas de entregas","Informe generado: "+date,[`Período: ${period}`,"",...metrics.map(([k,v])=>k+": "+v),"","Motivos de entregas no completadas:",...(reasons.length?reasons.map(([k,v])=>k+": "+v):["Sin registros"])]),name);
  }catch(err){toast(err.message||"No se pudo preparar la descarga")}
 });
-$("importBackup").onchange=async e=>{try{let f=e.target.files[0];if(!f)return;let d=JSON.parse(await f.text());let point=x=>x&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180;if(!["stops","history","places","clients"].every(k=>Array.isArray(d[k]))||![...d.stops,...d.history,...d.places].every(point)||!d.clients.every(c=>c&&typeof c.id==="string"&&typeof c.name==="string"&&Array.isArray(c.addresses)&&c.addresses.every(a=>a&&typeof a.id==="string"&&(point(a)||(a.lat==null&&a.lng==null)))))throw Error("Respaldo inválido");if(!confirm("¿Combinar este respaldo con tus datos actuales?"))return;let merge=(a,b,key)=>{let seen=new Set(a.map(key));for(let x of b){let k=key(x);if(!seen.has(k)){a.push(x);seen.add(k)}}};merge(stops,d.stops,x=>JSON.stringify(x));merge(history,d.history,x=>x.timestamp?JSON.stringify([x.timestamp,x.lat,x.lng,x.clientName]):JSON.stringify(x));merge(places,d.places,x=>JSON.stringify(x));for(let c of d.clients){let old=clients.find(x=>x.id===c.id);if(old)merge(old.addresses,c.addresses,x=>x.id);else clients.push(c)}save();render();toast("Respaldo combinado") }catch(err){toast(err.message||"No se pudo importar")}finally{e.target.value=""}};
+function validBackupPoint(x){return !!x&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180;}
+function mergeBackupRows(target,source,key){
+ const seen=new Set(target.map(key));let added=0;
+ for(const row of source){const k=key(row);if(!seen.has(k)){seen.add(k);target.push(row);added++;}}
+ return added;
+}
+function planBackupArchives(current,source){
+ const rows=[...current],same=new Map(current.filter(Boolean).map(r=>[r.id,r]));
+ let added=0,duplicates=0,skipped=0;
+ if(source===undefined)return {rows,added,duplicates,skipped};
+ for(const r of (Array.isArray(source)?source:[null])){
+  if(!r||typeof r.id!=="string"||!r.id.trim()||typeof r.closedAt!=="string"||!Number.isFinite(Date.parse(r.closedAt))||!Array.isArray(r.pending)||!r.pending.every(validBackupPoint)){skipped++;continue;}
+  if(same.has(r.id)){
+   const old=same.get(r.id);
+   if(old.closedAt===r.closedAt&&JSON.stringify(old.pending)===JSON.stringify(r.pending))duplicates++;
+   else skipped++;
+   continue;
+  }
+  same.set(r.id,r);rows.push(r);added++;
+ }
+ return {rows,added,duplicates,skipped};
+}
+$("importBackup").onchange=async e=>{
+ const status=$("importBackupStatus");status.textContent="";
+ try{
+  const f=e.target.files[0];if(!f)return;
+  const d=JSON.parse(await f.text());
+  if(!d||!["stops","history","places","clients"].every(k=>Array.isArray(d[k]))||![...d.stops,...d.history,...d.places].every(validBackupPoint)||
+    !d.history.every(h=>h.corrections==null||(Array.isArray(h.corrections)&&h.corrections.every(c=>c&&typeof c==="object"&&!Array.isArray(c))))||
+    !d.clients.every(c=>c&&typeof c.id==="string"&&typeof c.name==="string"&&Array.isArray(c.addresses)&&c.addresses.every(a=>a&&typeof a.id==="string"&&(validBackupPoint(a)||(a.lat==null&&a.lng==null)))))throw Error("Respaldo inválido. No se importó ningún registro.");
+  if(!confirm("¿Combinar este respaldo sin reemplazar tus registros ni el estado de tu ruta actual?")){status.textContent="Importación cancelada.";return;}
+  const archives=planBackupArchives(routeArchive,d.routeArchive);
+  const stopCount=mergeBackupRows(stops,d.stops,x=>JSON.stringify(x));
+  const historyCount=mergeBackupRows(history,d.history,x=>x.timestamp?JSON.stringify([x.timestamp,x.lat,x.lng,x.clientName]):JSON.stringify(x));
+  const placeCount=mergeBackupRows(places,d.places,x=>JSON.stringify(x));
+  let clientCount=0,addressCount=0;
+  for(const c of d.clients){const old=clients.find(x=>x.id===c.id);if(old)addressCount+=mergeBackupRows(old.addresses,c.addresses,x=>x.id);else{clients.push(c);clientCount++;addressCount+=c.addresses.length;}}
+  routeArchive=archives.rows;
+  if(save()===false){load();render();status.textContent="No se pudo guardar la importación. Revisá los datos guardados antes de volver a intentarlo.";return;}
+  render();
+  status.textContent=`Importados: ${stopCount} destinos, ${historyCount} entregas o intentos, ${placeCount} lugares, ${clientCount} clientes, ${addressCount} direcciones y ${archives.added} cierres de ruta. ${archives.duplicates===1?"Un cierre ya existía. ":archives.duplicates?archives.duplicates+" cierres ya existían. ":""}${archives.skipped===1?"Un cierre no se importó por datos inválidos o en conflicto. ":archives.skipped?archives.skipped+" cierres no se importaron por datos inválidos o en conflicto. ":""}No se cambió el estado de la ruta actual.`;
+  toast(archives.skipped?"Importación parcial. Revisá el resumen.":"Respaldo combinado. Revisá el resumen.");
+ }catch(err){status.textContent=err.message||"No se pudo importar";toast(status.textContent)}finally{e.target.value=""}
+};
 $("saveSettings").onclick=()=>{prefs.size=$("textSize").value;prefs.contrast=$("highContrast").checked;prefs.unit=$("distanceUnit").value;prefs.theme=document.querySelector('[name="appTheme"]:checked')?.value||"light";prefs.color=document.querySelector('[name="appColor"]:checked')?.value||"blue";persistPrefs();applyPrefs();renderRoute();stats();toast("Preferencias guardadas")};
 async function digest(pin,salt){let bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+pin));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("")}
 async function verifyPin(){if(!prefs.pin)return true;let p=prompt("PIN actual:");return p!==null&&await digest(p,prefs.pin.salt)===prefs.pin.hash}
-$("saveProfile").onclick=async()=>{try{if(!await verifyPin())return toast("PIN incorrecto");if(!$("profileEmail").checkValidity())return toast("Correo no válido");for(let k of ["Name","Phone","Email"])prefs.profile[k]=$("profile"+k).value.trim();persistPrefs();toast("Perfil guardado") }catch(e){toast("No se pudo guardar")}};
+$("saveProfile").onclick=async()=>{try{if(!await verifyPin())return toast("PIN incorrecto");if(!$("profileEmail").checkValidity())return toast("Correo no válido");const phone=readClientPhone($("profilePhone").value);if(phone===null){$("profilePhone").focus();return toast(CLIENT_PHONE_ERROR);}for(let k of ["Name","Phone","Email"])prefs.profile[k]=k==="Phone"?phone:$("profile"+k).value.trim();persistPrefs();toast("Perfil guardado") }catch(e){toast("No se pudo guardar")}};
 $("setPin").onclick=async()=>{try{if(!await verifyPin())return toast("PIN incorrecto");let p=prompt("Nuevo PIN de 4 a 8 dígitos:");if(p===null)return;if(!/^\d{4,8}$/.test(p)||prompt("Repetí el PIN:")!==p)return toast("PIN inválido o distinto");let salt=crypto.randomUUID();prefs.pin={salt,hash:await digest(p,salt)};persistPrefs();toast("PIN configurado") }catch(e){toast("El PIN requiere un navegador compatible y contexto seguro")}};
 $("lockApp").onclick=()=>{if(!prefs.pin)return toast("Configurá primero un PIN");prefs.locked=true;persistPrefs();applyPrefs();$("unlockPin").focus()};$("unlockApp").onclick=async()=>{try{if(await digest($("unlockPin").value,prefs.pin.salt)!==prefs.pin.hash){$("lockMessage").textContent="PIN incorrecto";return}prefs.locked=false;persistPrefs();applyPrefs();$("unlockPin").value="";$("lockMessage").textContent=""}catch(e){$("lockMessage").textContent="No se pudo verificar el PIN"}};
 applyPrefs();
 
-load();migrateLegacyClients();initMap();render();if(!origin)setTimeout(locate,700);setTimeout(()=>map.invalidateSize(),300);
+function bootGestor(){load();migrateLegacyClients();initMap();render();if(!origin)setTimeout(locate,700);if(map)setTimeout(()=>map.invalidateSize(),300);}
+function openEditableSession(){
+ if(sessionBooted)return;
+ loadedPrefs=localStorage.getItem(PREF);
+ try{Object.assign(prefs,JSON.parse(loadedPrefs||"{}"))}catch(_){}
+ if(prefs.size==="xlarge")prefs.size="large";
+ sessionWritable=true;sessionBooted=true;
+ bootGestor();
+ applyPrefs();
+ if(sessionWritable){
+  if($("tabProtection").open)$("tabProtection").close();
+  document.querySelector(".app").inert=false;
+ }
+}
+async function startEditableSession(){
+ if(sessionAttempt||sessionBooted)return;
+ sessionAttempt=true;
+ showTabProtection("Comprobando si el Gestor está abierto en otra pestaña…",{retry:false});
+ try{
+  if(!navigator.locks?.request){
+   openEditableSession();
+   return;
+  }
+  await navigator.locks.request(STORE+":single-writer",{mode:"exclusive",ifAvailable:true},async lock=>{
+   if(!lock){
+    showTabProtection("El Gestor ya está abierto en otra pestaña. Cerrá esa pestaña y tocá Reintentar. Esta copia no puede sobrescribir el trabajo de la otra.");
+    return;
+   }
+   const keep=new Promise(resolve=>{releaseTabLock=resolve;});
+   try{openEditableSession();await keep;}finally{releaseTabLock=null;}
+  });
+ }catch(e){
+  showTabProtection("No pude iniciar la protección de cambios. Recargá el Gestor para intentarlo de nuevo.",{reload:true});
+ }finally{sessionAttempt=false;}
+}
+$("tabProtection").addEventListener("cancel",e=>e.preventDefault());
+$("tabProtectionRetry").onclick=()=>discardDraftOnRetry?location.reload():startEditableSession();
+window.addEventListener("storage",e=>{
+ if(!sessionWritable||e.storageArea!==localStorage)return;
+ // Delayed events may refer to a write that happened before this tab opened.
+ if((e.key===STORE||e.key===PREF||e.key===null)&&(localStorage.getItem(STORE)!==loadedStore||localStorage.getItem(PREF)!==loadedPrefs))changedInAnotherTab();
+});
+window.addEventListener("pagehide",()=>{
+ sessionWritable=false;
+ if(releaseTabLock)releaseTabLock();
+});
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+void startEditableSession();
+
 })();
 </script>
 </body>

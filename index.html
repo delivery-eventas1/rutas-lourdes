@@ -257,7 +257,7 @@ function readClientOcr(page){
  const street=/^(?:calle|avenida|av\.|colonia|col\.|residencial|res\.|barrio|pasaje|psje\.?|urbanizaci[oó]n|urbaniz\.?|carretera|cant[oó]n|caser[ií]o|final|km\b|pol[ií]gono|lote|casa\b|bloque|local|apto\.?)(?=\s|[.,#:-]|$)/i;
  const specs=[
  ["name",/^(?:nombre(?:\s+(?:completo|del cliente))?|cliente|destinatari[oa]|a\s+nombre\s+de)(?=\s|[:：\-–]|$)/i],
- ["phone",/^(?:n[uú]mero\s+de\s+tel[eé]fono|tel[eé]fono|tel\.?|celular|cel\.?|m[oó]vil|whatsapp|wsp)(?=\s|[:：\-–]|$)/i],
+ ["phone",/^(?:n[uú]mero\s+de\s+tel[eé]fono|tel[eé]fono|tel\.?|celular|cel\.?|m[oó]vil|whatsapp|wsp)(?=\s|[:：\-–]|$|(?<=\.)\d)/i],
  ["address",/^(?:direcci[oóeé0]n(?:\s+de\s+entrega)?|domicilio|ubicaci[oó]n|plus\s*code)(?=\s|[:：\-–]|$)/i],
  ["reference",/^(?:referencias?|ref\.?|indicaciones?)(?=\s|[:：\-–]|$)/i],
  ["notes",/^(?:notas?|observaciones?)(?=\s|[:：\-–]|$)/i],
@@ -553,6 +553,85 @@ async function readShippingGuide(worker,image,initial,watch){
  return out;
 }
 
+function cropGuideEvidence(main,sparse){
+ const key=p=>String(p?.text||"").normalize("NFD").replace(/\p{M}/gu,"").toUpperCase();
+ const all=key(main)+"\n"+key(sparse);
+ return /\bSOCIA[LU1I](?:\s*[/|]?\s*NOMBRE)/.test(all)&&
+  (/\bCONSIGNA[TI][A-Z0-9]{3,7}\b/.test(all)||/\bRAZ[O0]N\b/.test(all)||(/\bTEL[.:]?\s*\d/.test(all)&&/\b(?:DEPARTAMENTO|DIRECCI[O0])/.test(all)));
+}
+function cropGuideRepeated(page){
+ const key=String(page?.text||"").normalize("NFD").replace(/\p{M}/gu,"").toUpperCase();
+ return [/\bCONSIGNA[TI][A-Z0-9]{3,7}\b/g,/\bSOCIA[LU1I]\s*[/|]?\s*NOMBRE\b/g].some(re=>(key.match(re)||[]).length>1);
+}
+function cropGuideReadName(page){
+ const lines=String(page?.text||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const start=lines.findIndex(s=>/\bSOCIA[LU1I]\s*[/|]?\s*NOMBRE\b/i.test(s));
+ if(start<0)return "";
+ const possible=[];
+ for(const line of lines.slice(start+1,start+13)){
+  if(/\b(?:DIREC[CI]{1,3}[O0]|CIUDAD|DEPARTAMENTO)\b/i.test(line))break;
+  const s=line.replace(/^[|§!¡{}\[\]\d\s.]+|[|§!¡{}\[\]\s._]+$/gu,"").trim();
+  if(s!==s.toUpperCase()||/\b(?:NOMBRE|FIRMA|DIRECCION|TEL|CALLE|BANCO|SOCIAL|CONSIGNATARIO)\b/i.test(s)||
+   !/^[\p{L}][\p{L}\p{M} .&'’-]{5,120}$/u.test(s))continue;
+  const words=s.split(/\s+/);
+  if(words.filter(w=>/^[\p{L}]{3,}$/u.test(w)&&!/^(\p{L})\1+$/u.test(w)).length>=2)possible.push(s);
+ }
+ const choices=[...new Map(possible.map(x=>[guideTextKey(x),x])).values()];
+ return choices.length===1?choices[0]:"";
+}
+function cropGuideStreet(page){
+ const out=[];
+ for(const line of String(page?.text||"").split(/\r?\n/)){
+  const start=line.match(/(?:^|[\s:|¡!])((?:(?:primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|\d{1,2}[aº°])\s+(?:(?:av\.?|avenida|calle|pasaje)\s+)|(?:calle|avenida|colonia|barrio|residencial|pasaje|carretera)\s+).+)$/i);
+  if(!start)continue;
+  const candidate=start[1].replace(/\s+[|¡!]+\s*$/,"").replace(/\btrente(?=\s+(?:al|a la)\b)/gi,"frente").trim();
+  // Reject punctuation mixed into words or possible form borders. Only an
+  // ordinary review draft is returned, never an address that is auto-saved.
+  if(candidate.length>155||candidate.length<12||!/^[\p{L}\p{N} .,;:#º°()/'’+-]+$/u.test(candidate)||
+   /[?□�]|(?:\p{L}\d\p{L})|\b(?:FECHA|FIRMA|MENSAJERO|DEPARTAMENTO|CIUDAD|NOMBRE)\b/iu.test(candidate))continue;
+  out.push(candidate);
+ }
+ const unique=[...new Map(out.map(x=>[guideTextKey(x),x])).values()];
+ return unique.length===1?unique[0]:"";
+}
+function mergeCroppedReview(a,b){
+ const data={},flagged={...a.flagged,...b.flagged};
+ for(const key of Object.keys(OCR_FIELDS)){
+  const x=a.data[key],y=b.data[key];
+  if(x&&y&&guideTextKey(x)!==guideTextKey(y)){data[key]="";flagged[key]=true;}
+  else data[key]=x||y||"";
+ }
+ return {raw:a.raw||b.raw,data,flagged,hasSeveralClients:a.hasSeveralClients||b.hasSeveralClients};
+}
+async function readCroppedOcr(worker,image,main,watch){
+ await watch(worker.setParameters({tessedit_pageseg_mode:"11"}));
+ const {data:sparse}=await watch(worker.recognize(image,{}, {text:true,blocks:true}));
+ if(!cropGuideEvidence(main,sparse))return mergeCroppedReview(readClientOcr(main||{}),readClientOcr(sparse||{}));
+ const flagged={name:true,phone:true,address:true},data=Object.fromEntries(Object.keys(OCR_FIELDS).map(k=>[k,""]));
+ const out={raw:guideCleanReview(main?.text||sparse?.text),data,flagged,hasSeveralClients:cropGuideRepeated(main)||cropGuideRepeated(sparse)};
+ if(out.hasSeveralClients)return out;
+ const x=cropGuideReadName(sparse),y=cropGuideReadName(main);
+ if(x||y){if(!x||!y||guideTextKey(x)===guideTextKey(y))data.name=x||y;}
+ data.phone=guidePhone(main,sparse);
+ const street=cropGuideStreet(main)||cropGuideStreet(sparse);
+ if(street){
+  const d=guideAnchors(main),s=guideAnchors(sparse);
+  const dept=guideRegion(d.dept,null,d.words,d.slope)||guideRegion(s.dept,null,s.words,s.slope);
+  const city=guideRegion(d.city,d.dept,d.words,d.slope)||guideRegion(s.city,s.dept,s.words,s.slope);
+  const streetKey=guideTextKey(street);
+  data.address=[street,city&&!streetKey.includes(guideTextKey(city))?city:"",dept&&!streetKey.includes(guideTextKey(dept))?dept:""].filter(Boolean).join(", ");
+  out.addressNeedsLocation=!city||!dept;
+ }
+ for(const key of Object.keys(flagged))flagged[key]=!data[key];
+ if(image.getContext&&(!data.name||!data.address)&&[main,sparse].some(shippingGuide)){
+  // Some crops retain the entire original form. Its field-level reader is still useful as fallback.
+  const d=await readShippingGuide(worker,image,shippingGuide(main)?main:sparse,watch);
+  if(d.hasSeveralClients)return d;
+  for(const k of ["name","address"])if(!data[k]&&d.data[k]){data[k]=d.data[k];flagged[k]=false;if(k==="address")out.addressNeedsLocation=d.addressNeedsLocation;}
+ }
+ return out;
+}
+
 let cropFile=null,cropUrl=null,cropRevision=0,cropDrag=null,cropRect={l:0,t:0,r:1,b:1};
 const CROP_EDGES={l:"ocrCropLeft",t:"ocrCropTop",r:"ocrCropRight",b:"ocrCropBottom"};
 const clampCrop=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -620,7 +699,7 @@ function selectedCropFile(full){
  canvas.toBlob(blob=>{
   if(cropRevision!==rev)return;
   if(!blob){$("ocrReadCrop").disabled=false;$("ocrReadFull").disabled=false;$("ocrCropHint").textContent="No se pudo preparar el recorte. Probá leer la foto completa.";return;}
-  closeCropBox(true);void runOcr(blob);
+  closeCropBox(true);void runOcr(blob,{cropped:true});
  },"image/png");
 }
 function bindCropControls(){
@@ -676,7 +755,7 @@ async function prepOcrImage(file){
   const g=c.getContext("2d");if(!g)return file;g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(image,0,0,c.width,c.height);return c;
  }catch(e){return file}finally{image?.close()}
 }
-async function runOcr(file){
+async function runOcr(file,{cropped=false}={}){
  if(ocrJob)return;
  clearOcrPreview();const status=$("ocrStatus");
  let worker,ended=false,timer,interrupt;
@@ -693,22 +772,22 @@ async function runOcr(file){
   worker=await watch(engine.createWorker(["spa","eng"],1,{logger:m=>{
    if(ocrJob===job&&m.status==="recognizing text")status.textContent="Leyendo foto… "+Math.round((m.progress||0)*100)+"%";
   }}).then(w=>{if(ended)close(w);return w}));
-  await watch(worker.setParameters({tessedit_pageseg_mode:"3",preserve_interword_spaces:"1"}));
+  await watch(worker.setParameters({tessedit_pageseg_mode:cropped?"6":"3",preserve_interword_spaces:"1"}));
   const image=await watch(prepOcrImage(file));
   if(ocrJob!==job)return;
   status.textContent="Leyendo fotografía…";
   const {data}=await watch(worker.recognize(image,{}, {text:true,blocks:true}));
   if(ocrJob!==job)return;
-  const result=shippingGuide(data)?await readShippingGuide(worker,image,data,watch):readClientOcr(data||{});
+  const result=cropped?await readCroppedOcr(worker,image,data,watch):shippingGuide(data)?await readShippingGuide(worker,image,data,watch):readClientOcr(data||{});
   if(ocrJob!==job)return;
   $("ocrRaw").textContent=result.raw.trim()||"No se encontró texto legible.";
   for(const [key,[id,,label]] of Object.entries(OCR_FIELDS)){
    const input=$(id);input.value=result.data[key]||"";input.placeholder=result.flagged[key]?"Revisar con la foto":"No detectado";
    $(id+"Hint").textContent=result.flagged[key]?"Sin sugerencia: texto dudoso o varias coincidencias.":"";
   }
-  $("ocrWarnings").textContent=result.hasSeveralClients?"La foto parece contener varios clientes. Usá una foto con una sola ficha.":result.addressNeedsLocation?"Revisá la dirección y completá la ciudad o departamento. No se guardó nada.":Object.values(result.flagged).some(Boolean)?"Algunos campos no se pudieron verificar. Completalos con la foto; si viene de una pantalla, probá con una captura directa. No se guardó nada.":"Revisá los campos y completá los que falten. La lectura no guarda datos.";
+  $("ocrWarnings").textContent=result.hasSeveralClients?"La foto parece contener varios clientes. Usá una foto con una sola ficha.":result.addressNeedsLocation?"Revisá que la dirección incluya ciudad y departamento. No se guardó nada.":Object.values(result.flagged).some(Boolean)?"Algunos campos no se pudieron verificar. Completalos con la foto; si viene de una pantalla, probá con una captura directa. No se guardó nada.":"Revisá los campos y completá los que falten. La lectura no guarda datos.";
   $("ocrApply").disabled=result.hasSeveralClients;
-  $("ocrReview").hidden=false;status.textContent=result.raw.trim()?"Lectura lista para revisar.":"No se encontró texto legible. Podés completar la ficha manualmente.";
+  $("ocrReview").hidden=false;status.textContent=Object.values(result.data).some(Boolean)?"Lectura lista para revisar.":cropped?"No pude verificar datos en este recorte. Ajustá el marco para incluir las etiquetas o probá leer la foto completa.":"No pude verificar datos en la foto. Podés completar la ficha manualmente.";
  }catch(e){if(ocrJob===job){clearOcrPreview();status.textContent=e.message||"No se pudo leer la fotografía. Podés completar los campos manualmente.";}}finally{
   ended=true;clearTimeout(timer);close(worker);
   if(ocrJob===job){ocrJob=null;toggleOcrBusy(false)}

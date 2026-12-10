@@ -45,7 +45,8 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
   <div class="drawer-head"><div><div class="drawer-brand">GESTOR DE ENTREGAS</div><div class="drawer-sub">MENÚ PRINCIPAL</div></div><button class="drawer-close" id="menuClose" aria-label="Cerrar menú">×</button></div>
   <nav class="drawer-nav">
     <button class="drawer-item active" data-view="route"><span>🧭</span>Ruta</button>
-    <button class="drawer-item" data-view="clients"><span>👥</span>Clientes y direcciones</button>
+    <button class="drawer-item" data-view="clientRegister"><span aria-hidden="true">➕</span>Registrar cliente</button>
+    <button class="drawer-item" data-view="clients"><span aria-hidden="true">👥</span>Directorio de clientes</button>
     <button class="drawer-item" data-view="deliveries"><span>📦</span>Registro de entregas</button>
     <button class="drawer-item" data-view="places"><span>📍</span>Lugares guardados</button>
     <button class="drawer-item" data-view="history"><span>🕘</span>Historial</button>
@@ -94,7 +95,7 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
 </div>
 <div id="deliveriesView" hidden><div class="sectionlabel">REGISTRO DE ENTREGAS</div><div id="deliveriesList"></div></div><div id="historyView" hidden><div class="sectionlabel">HISTORIAL Y CORRECCIONES</div><div id="historyList"></div></div>
 <div id="placesView" hidden><div class="sectionlabel">DIRECCIONES GUARDADAS</div><div id="placesList"></div></div>
-<div id="clientsView" hidden>
+<div id="clientRegisterView" hidden>
   <div class="addbox clientform">
     <div class="addtitle">NUEVO CLIENTE</div>
     <label class="fieldlabel" for="newClientName">Nombre *</label><input id="newClientName" placeholder="Nombre del cliente" autocomplete="name">
@@ -112,7 +113,7 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
     <section id="ocrReview" class="modulebox" hidden aria-labelledby="ocrReviewTitle">
       <b id="ocrReviewTitle">Revisar datos de la foto</b>
       <p id="ocrWarnings" class="hint"></p>
-      <details><summary>Ver foto y texto original</summary><img id="ocrImage" alt="Foto de la ficha que se está revisando" hidden style="max-width:100%;max-height:290px;object-fit:contain"><div id="ocrRaw" class="ocr-review"></div></details>
+      <details id="ocrDetails"><summary>Ver foto y texto original</summary><img id="ocrImage" alt="Foto de la ficha que se está revisando" hidden style="max-width:100%;max-height:290px;object-fit:contain"><div id="ocrRaw" class="ocr-review"></div></details>
       <label for="ocrName">Nombre</label><input id="ocrName" type="text" autocomplete="off" aria-describedby="ocrNameHint"><div class="hint" id="ocrNameHint"></div>
       <label for="ocrPhone">Teléfono</label><input id="ocrPhone" type="tel" autocomplete="off" aria-describedby="ocrPhoneHint"><div class="hint" id="ocrPhoneHint"></div>
       <label for="ocrAddress">Dirección</label><input id="ocrAddress" type="text" autocomplete="off" aria-describedby="ocrAddressHint"><div class="hint" id="ocrAddressHint"></div>
@@ -123,8 +124,13 @@ body.dark .panel,body.dark .stop,body.dark .entry,body.dark .clientcard,body.dar
       <div class="quick"><button type="button" id="ocrApply" class="btn primary">Pasar datos a la ficha</button><button type="button" id="ocrDiscard" class="btn light">Descartar lectura</button></div>
     </section>
   </div>
-  <input id="clientSearch" placeholder="Buscar por nombre o teléfono…" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px">
-  <div class="sectionlabel">DIRECTORIO DE CLIENTES</div><div id="clientsList"></div>
+  <div class="quick"><button type="button" class="btn light" id="openClientDirectory">Ver directorio</button></div>
+</div>
+<div id="clientsView" hidden>
+  <label class="fieldlabel" for="clientSearch">Buscar cliente</label>
+  <input id="clientSearch" type="search" autocomplete="off" placeholder="Nombre o teléfono…" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px">
+  <div class="quick"><button type="button" class="btn light" id="openClientRegister">Registrar cliente</button></div>
+  <div id="clientsList"></div>
 </div><div id="statsView" hidden><div class="modulebox"><label>Período<select id="statPeriod"><option value="all">Todo el historial</option><option value="day">Hoy</option><option value="week">Últimos 7 días</option><option value="month">Este mes</option><option value="custom">Personalizado</option></select></label><div id="statDates" hidden><label>Desde<input type="date" id="statFrom"></label><label>Hasta<input type="date" id="statTo"></label></div><div id="statResults"></div></div></div>
 <div id="notificationsView" hidden><div class="modulebox"><b>Avisos de entregas</b><div id="noticeList"></div></div></div>
 <div id="backupView" hidden><div class="modulebox">
@@ -290,7 +296,7 @@ function readClientOcr(page){
 }
 function shippingGuide(page){
  const s=String(page?.text||"").normalize("NFD").replace(/\p{M}/gu,"").toUpperCase();
- return /\bCONSIGNA[TI][A-Z0-9]{3,7}\b/.test(s)&&/\bRAZ[O0]N\s+SOCIA[L1]/.test(s);
+ return /\bCONSIGNA[TI][A-Z0-9]{3,7}\b/.test(s)&&/\bRAZ[O0]N\s+SOCIA[LU1I]/.test(s);
 }
 function guideWords(page){
  const arr=page.words?.length?page.words:(page.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[])));
@@ -299,9 +305,11 @@ function guideWords(page){
 function guideAnchors(page){
  const words=guideWords(page);
  const get=(re,after=-Infinity)=>words.filter(w=>w.bbox.y0>=after&&re.test(w.key)).sort((a,b)=>b.confidence-a.confidence)[0]?.bbox;
- const name=get(/^RAZ[O0]N$/), address=get(/^DIRECC[I1][O0E]N$/,name?.y0??0), city=get(/^CIUDAD$/,address?.y0??0), dept=get(/^DEPARTAMENTO$/,address?.y0??0);
+ const name=get(/^RAZ[O0]N$/), address=get(/^(?:[I1L])?D[I1]R[EFC]C{1,2}[I1][O0E]N?$/,name?.y0??0), city=get(/^CIUDAD$/,address?.y0??0), dept=get(/^DEPARTAMENTO$/,address?.y0??0);
  let slope=0;
- if(city&&dept&&dept.x0-city.x0>120)slope=Math.max(-.14,Math.min(.14,((dept.y0+dept.y1)-(city.y0+city.y1))/((dept.x0+dept.x1)-(city.x0+city.x1))));
+ const put=(l,r)=>Math.max(-.14,Math.min(.14,((r.y0+r.y1)-(l.y0+l.y1))/((r.x0+r.x1)-(l.x0+l.x1))));
+ if(city&&dept&&dept.x0-city.x0>120)slope=put(city,dept);
+ else if(name){const phone=get(/^TEL(?:[267][0-9]{7})?$/,name.y0-15);if(phone&&phone.x0-name.x0>120&&Math.abs(phone.y0-name.y0)<(name.y1-name.y0)*2)slope=put(name,phone);}
  return {name,address,city,dept,words,slope};
 }
 function guidePhone(...pages){
@@ -311,10 +319,10 @@ function guidePhone(...pages){
 }
 function guideRegion(anchor,other,words,slope){
  if(!anchor)return "";
- const h=anchor.y1-anchor.y0, xEnd=other&&other.x0>anchor.x0?other.x0-h:anchor.x0+h*13;
+ const h=anchor.y1-anchor.y0, xEnd=other&&other.x0>anchor.x0?other.x0-h:anchor.x0+h*4.5;
  const picks=words.filter(w=>{
   const delay=w.bbox.y0-anchor.y0-slope*(w.bbox.x0-anchor.x0);
-  return w.confidence>=75&&/^[\p{L}]{3,}$/u.test(w.text)&&w.bbox.x0>=anchor.x0-h*.45&&w.bbox.x0<xEnd&&delay>h*.85&&delay<h*2.65;
+  return w.confidence>=75&&!/^(?:FIRMA|NOMBRE|FECHA|RUTA|MENSAJERO|PAQUETES|DEPARTAMENTO|CIUDAD|DIRECCION)$/.test(w.key)&&/^[\p{L}]{3,}$/u.test(w.text)&&w.bbox.x0>=anchor.x0-h*.45&&w.bbox.x0<xEnd&&delay>h*.85&&delay<h*2.65;
  }).sort((a,b)=>a.bbox.x0-b.bbox.x0);
  if(!picks.length)return "";
  const first=picks[0],same=picks.filter(w=>Math.abs(w.bbox.y0-first.bbox.y0-slope*(w.bbox.x0-first.bbox.x0))<h*.52);
@@ -336,33 +344,163 @@ function guideStrip(page,anchor,slope,kind){
 }
 function guideValue(result,kind){
  const score=Number(result?.confidence??0);
- let value=String(result?.text||"").trim().replace(/^[|¡!;\[\]_\s]+|[|¡!;\[\]_\s]+$/g,"").replace(/\s+/g," ").trim();
+ let value=String(result?.text||"").trim().replace(/^[|¡!;\[\]{}\\_\x27\x22\s]+|[|¡!;\[\]{}\\_\x27\x22\s]+$/g,"").replace(/\s+/g," ").trim();
  if(score<(kind==="ordinal"?65:64))return "";
- if(kind==="name")return /^[\p{L}][\p{L}\p{M}\s.&'’-]{5,130}$/u.test(value)&&value.includes(" ")?value:"";
+ if(kind==="name")return !/\b(?:calle|av|avenida|poniente|oriente|frente|banco|colonia|direcci[oó]n)\b/i.test(value)&&/^[\p{L}][\p{L}\p{M}\s.&'’-]{5,130}$/u.test(value)&&value.includes(" ")?value:"";
  if(kind==="ordinal")return /^\d{1,2}[AaOo]$/i.test(value)?value.toUpperCase():"";
  if(!/(?:CALLE|AVENIDA|AV\b|COLONIA|BARRIO|PASAJE|CARRETERA)/i.test(value)||/[�□_?~|]/u.test(value)||/\p{L}[0-9]\p{L}/u.test(value))return "";
  return value;
 }
+function targetedGuideStrip(page, anchors, kind, soften=false){
+ const header=anchors.name,a=anchors[kind];if(!header||!a)return null;
+ const heading=header.y1-header.y0,sh=a.y1-a.y0,h=sh>heading*1.65?heading:sh;
+ if(h<6)return null;
+ const noisy=sh>heading*1.65;
+ const ay=a.y0+(noisy?.55*(sh-heading):0);
+ const slope=anchors.slope;
+ const expected=ay+h*(kind==="name"?2.15:1.40);
+ const candidates=anchors.words.filter(w=>{
+  const y=w.bbox.y0-slope*(w.bbox.x0-a.x0),ht=w.bbox.y1-w.bbox.y0;
+  return w.confidence>=68&&ht>=h*.48&&ht<=h*1.45&&w.key.length>=3&&
+   /^[A-Z0-9]+$/.test(w.key)&&!/^([A-Z0-9])\1+$/.test(w.key)&&
+   Math.abs(y-expected)<=h*(kind==="name"?.56:.76);
+ });
+ const ys=candidates.map(w=>w.bbox.y0-slope*(w.bbox.x0-a.x0)).sort((x,y)=>x-y);
+ const center=noisy&&kind==="address"?expected:ys.length?ys[Math.floor(ys.length/2)]:expected;
+ const left=Math.max(0,a.x0-h*(kind==="name"?.80:.22));
+ let right=page.width-h*.65;
+ if(kind==="name"&&candidates.length>=2)right=Math.min(right,Math.max(...candidates.map(w=>w.bbox.x1))+h*.65);
+ if(kind==="address"&&candidates.length>=3)right=Math.min(right,Math.max(left+page.width*.57,Math.max(...candidates.map(w=>w.bbox.x1))+h*9.5));
+ if(noisy&&kind==="address")right=Math.min(right,page.width*(soften?.64:.76));
+ const width=right-left;if(width<h*6)return null;
+ const trim=noisy&&kind==="address"&&soften?h*.15:0;
+ const y=center-h*.17+slope*(left-a.x0)+trim, range=h*(guideStripHeight(kind))-trim,scale=Math.max(1.30,Math.min(3.1,40/h)),pad=18;
+ const c=document.createElement("canvas");c.width=Math.ceil(width*scale)+pad*2;c.height=Math.ceil(range*scale)+pad*2;
+ const g=c.getContext("2d");g.fillStyle="white";g.fillRect(0,0,c.width,c.height);
+ if(soften)g.filter="grayscale(1) blur(1px)";
+ g.setTransform(scale,-slope*scale,0,scale,pad-left*scale,pad-(y-slope*left)*scale);g.drawImage(page,0,0);g.resetTransform();g.filter="none";
+ g.fillStyle="white";g.fillRect(0,0,c.width,pad);g.fillRect(0,c.height-pad,c.width,pad);g.fillRect(0,0,pad,c.height);g.fillRect(c.width-pad,0,pad,c.height);
+ if(soften&&kind==="address"){
+  const im=g.getImageData(pad,pad,c.width-pad*2,c.height-pad*2);
+  const pixels=im.data,hist=new Uint32Array(256);
+  for(let i=0;i<pixels.length;i+=4)hist[Math.round((pixels[i]+pixels[i+1]+pixels[i+2])/3)]++;
+  const percentile=f=>{let n=0;for(let k=0;k<256;k++){n+=hist[k];if(n>=f*pixels.length/4)return k}return 255};
+  const low=percentile(.02),high=percentile(.95);
+  if(high-low>=30){for(let i=0;i<pixels.length;i+=4){const v=Math.max(0,Math.min(255,(Math.round((pixels[i]+pixels[i+1]+pixels[i+2])/3)-low)*255/(high-low)));pixels[i]=pixels[i+1]=pixels[i+2]=v}g.putImageData(im,pad,pad);}
+ }
+ return c;
+}
+function guideStripHeight(kind){return kind==="name"?1.32:1.52}
+function guideNameFromText(page,expected=""){
+ const lines=String(page?.text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const i=lines.findIndex(x=>/\bRAZ[OÓ0]N\s+SOCIA[LU1I]/i.test(x));
+ if(i<0)return "";
+ const clean=line=>line.replace(/^[§|!¡[\]'".\d\s]+/,"").replace(/^[1lI]\s+(?=\p{L})/u,"").trim();
+ const isName=t=>/^(?:[\p{L}\p{M}][\p{L}\p{M}.'’-]*\s+){1,6}[\p{L}\p{M}][\p{L}\p{M}.'’-]*$/u.test(t)&&!/\b(NOMBRE|DIRECCI[OÓ]N|TEL|FIRMA|DEPARTAMENTO|CIUDAD|CALLE|AV|AVENIDA|PONIENTE|ORIENTE|FRENTE|BANCO|COLONIA)\b/i.test(t);
+ const values=[];
+ for(const raw of lines.slice(i+1,i+9)){
+  const t=clean(raw);
+  if(/\bDIRECC[IÍ][OÓ]N?/i.test(t))break;
+  if(isName(t))values.push(t);
+ }
+ if(expected){
+  const expectedNorm=guideTextKey(expected);
+  return values.filter(v=>v.split(/\s+/).length>=3&&(expectedNorm===guideTextKey(v)||expectedNorm.startsWith(guideTextKey(v)+" "))).sort((a,b)=>b.length-a.length)[0]||"";
+ }
+ return values.length===1?values[0]:"";
+}
+function guideCleanReview(s){return String(s||"").trim().replace(/[ \t]{2,}/g," ").split(/\r?\n/).map(x=>x.trim()).filter(x=>(x.match(/[\p{L}\p{N}]/gu)||[]).length>=5).slice(0,45).join("\n");}
+
+function guideStreetCrop(page,a){
+ const b=a.address,n=a.name;if(!b||!n)return null;
+ const h=b.y1-b.y0,nh=n.y1-n.y0;if(h<9||h>nh*1.6)return null;
+ const x=Math.max(0,b.x0-h*.24),y=b.y0+h*1.15;
+ const w=Math.min(page.width-x,page.width*.478),hh=h*1.10,pad=18,scale=3;
+ const c=document.createElement("canvas");c.width=Math.ceil(w*scale)+pad*2;c.height=Math.ceil(hh*scale)+pad*2;
+ const g=c.getContext("2d");
+ g.fillStyle="white";g.fillRect(0,0,c.width,c.height);
+ g.filter="grayscale(1) blur(1.1px)";
+ g.setTransform(scale,-a.slope*scale,0,scale,pad-x*scale,pad-(y-a.slope*x)*scale);
+ g.drawImage(page,0,0);g.resetTransform();g.filter="none";
+ g.fillStyle="white";g.fillRect(0,0,c.width,pad);g.fillRect(0,c.height-pad,c.width,pad);g.fillRect(0,0,pad,c.height);g.fillRect(c.width-pad,0,pad,c.height);
+ const im=g.getImageData(pad,pad,c.width-pad*2,c.height-pad*2),pixels=im.data,hist=new Uint32Array(256);
+ for(let i=0;i<pixels.length;i+=4)hist[Math.round((pixels[i]+pixels[i+1]+pixels[i+2])/3)]++;
+ const pct=f=>{let sum=0;for(let i=0;i<256;i++){sum+=hist[i];if(sum>=pixels.length*f/4)return i}return 255};
+ const min=pct(.02),max=pct(.98);
+ if(max-min>=24){for(let i=0;i<pixels.length;i+=4){let v=Math.round(((pixels[i]+pixels[i+1]+pixels[i+2])/3-min)*255/(max-min));pixels[i]=pixels[i+1]=pixels[i+2]=v}g.putImageData(im,pad,pad)}
+ return c;
+}
+function guideTextKey(s){return s.normalize("NFD").replace(/\p{M}/gu,"").replace(/[^a-z0-9 ]/gi,"").toLowerCase().trim();}
+
+function guideMergeStreet(primary,layout){
+ const reference=primary.match(/^(.*?)\s+(frente\s+a[l]?\s+.+)$/i);if(!reference)return primary;
+ const key=s=>guideTextKey(s).replace(/\s+/g," ");
+ const tail=key(reference[2]).split(" ").slice(1).join(" ");
+ const prefix=key(reference[1]);
+ const distance=(a,b)=>{
+  let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next.push(Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]!==b[j-1])));prev=next}
+  return prev[b.length];
+ };
+ for(const line of String(layout?.text||"").split(/\r?\n/)){
+  const source=line.match(/\b((?:primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|novena|d[eé]cima|\d+[aº°]|calle|avenida|colonia|barrio|residencial|pasaje|carretera)\b.*?)\s+(?:frente|trente)\s+(.*)$/i);
+  if(!source||!key(source[2]).startsWith(tail)||!/^[\p{L}\p{N} .,#º°/-]+$/u.test(source[1]))continue;
+  const candidate=key(source[1]);
+  if(prefix.length>=15&&distance(prefix,candidate)<=Math.ceil(prefix.length*.16))return source[1]+" "+reference[2];
+ }
+ return primary;
+}
+
 async function readShippingGuide(worker,image,initial,watch){
  const out={raw:initial.text||"",data:Object.fromEntries(Object.keys(OCR_FIELDS).map(x=>[x,""])),flagged:{name:true,phone:true,address:true},hasSeveralClients:false};
  if(!image.getContext){out.data.phone=guidePhone(initial);out.flagged.phone=!out.data.phone;return out}
  await watch(worker.setParameters({tessedit_pageseg_mode:"11"}));
  const {data:sparse}=await watch(worker.recognize(image,{}, {text:true,blocks:true}));
- const multi=p=>((String(p?.text||"").match(/\bCONSIGNA[TI][A-Z0-9]{3,7}\b/gi)||[]).length>1)||((String(p?.text||"").match(/\bRAZ[OÓ0]N[ \t]+SOCIA[L1]/gi)||[]).length>1);
+ const multi=p=>((String(p?.text||"").match(/\bCONSIGNA[TI][A-Z0-9]{3,7}\b/gi)||[]).length>1)||((String(p?.text||"").match(/\bRAZ[OÓ0]N[ \t]+SOCIA[LU1I]/gi)||[]).length>1);
  if(multi(initial)||multi(sparse)){out.hasSeveralClients=true;return out}
  const a=guideAnchors(sparse);
  out.data.phone=guidePhone(initial,sparse);out.flagged.phone=!out.data.phone;
  await watch(worker.setParameters({tessedit_pageseg_mode:"7"}));
  const fields=[];
  for(const key of ["name","address"])if(a[key]){
-  const strip=guideStrip(image,a[key],a.slope,key);
-  const {data}=await watch(worker.recognize(strip,{}, {text:true,blocks:true}));
-  fields.push(String(data.text||"").trim());
-  out.data[key]=guideValue(data,key);
-  out.flagged[key]=!out.data[key];
+  let strip=guideStrip(image,a[key],a.slope,key);
+  let result=await watch(worker.recognize(strip,{}, {text:true,blocks:true}));
+  fields.push(String(result.data.text||"").trim());
+  let value=guideValue(result.data,key);
+  if(!value&&key==="address"){
+   const c=guideStreetCrop(image,a);
+   if(c){const {data}=await watch(worker.recognize(c,{}, {text:true,blocks:true}));if(data.text?.trim())fields.push(data.text.trim());value=guideValue(data,key);}
+  }
+  if(!value){
+   for(const soften of [false,true]){
+    strip=targetedGuideStrip(image,a,key,soften);if(!strip)break;
+    result=await watch(worker.recognize(strip,{}, {text:true,blocks:true}));
+    if(result.data.text?.trim())fields.push(String(result.data.text).trim());
+    value=guideValue(result.data,key);
+    if(value)break;
+   }
+  }
+  out.data[key]=value;
+  out.flagged[key]=!value;
+ }
+ // A clean text row immediately below the company-name label is useful when
+ // the form lines spoil word crops. Do not use a free-floating unlabeled number.
+ const readName=out.data.name;
+ const plainName=guideNameFromText(sparse,readName)||guideNameFromText(initial,readName);
+ if(plainName&&(!readName||plainName.split(/\s+/).length>=3&&guideTextKey(readName).startsWith(guideTextKey(plainName)+" "))){
+  out.data.name=plainName;out.flagged.name=false;
  }
  if(out.data.address){
-  const city=guideRegion(a.city,a.dept,a.words,a.slope),dept=guideRegion(a.dept,null,a.words,a.slope);
+  let city=guideRegion(a.city,a.dept,a.words,a.slope),dept=guideRegion(a.dept,null,a.words,a.slope);
+  if(!dept&&a.address){
+   await watch(worker.setParameters({tessedit_pageseg_mode:"6"}));
+   const {data:layout}=await watch(worker.recognize(image,{}, {text:true,blocks:true}));
+   if(!multi(layout)){
+    out.data.address=guideMergeStreet(out.data.address,layout);
+    const extra=guideAnchors(layout);
+    city=city||guideRegion(extra.city,extra.dept,extra.words,extra.slope);dept=guideRegion(extra.dept,null,extra.words,extra.slope);
+   }
+  }
   let address=out.data.address;
   // Re-read the first ordinal as a separate word if the line confused letters and digits.
   if(a.address&&/^[\p{L}]{1,3}\s*CALLE\b/u.test(address)){
@@ -371,16 +509,18 @@ async function readShippingGuide(worker,image,initial,watch){
    const ordinal=guideValue(prefix,"ordinal");
    address=ordinal?address.replace(/^[\p{L}]{1,3}\s*(?=CALLE\b)/u,ordinal+" "):"";
   }
-  out.data.address=address&&(!a.city||city)&&(!a.dept||dept)?[address.replace(/\s+([.,])/g,"$1"),city,dept].filter(Boolean).join(", "):"";
+  out.data.address=address&&(!a.city||city)&&(!a.dept||dept)?[address.replace(/\s+([.,])/g,"$1"),city&&!guideTextKey(address).split(/\s+/).includes(guideTextKey(city))?city:"",dept].filter(Boolean).join(", "):"";
   out.flagged.address=!out.data.address;
+  if(out.data.address&&(!city||!dept))out.addressNeedsLocation=true;
  }
- if(fields.length)out.raw+="\n\nLectura ampliada de los campos:\n"+fields.join("\n");
+ out.raw=guideCleanReview(out.raw);
+ if(fields.length)out.raw+="\n\nLectura ampliada de los campos:\n"+guideCleanReview(fields.join("\n"));
  return out;
 }
 
 let ocrJob=null,ocrPhotoUrl=null,ocrLoad=null;
 function toggleOcrBusy(busy){$("ocrPhoto").disabled=busy;$("ocrCancel").hidden=!busy}
-function clearOcrPreview(){if(ocrPhotoUrl)URL.revokeObjectURL(ocrPhotoUrl);ocrPhotoUrl=null;$("ocrImage").removeAttribute("src");$("ocrImage").hidden=true;$("ocrReview").hidden=true;$("ocrRaw").textContent="";for(const [id] of Object.values(OCR_FIELDS)){$(id).value="";$(id+"Hint").textContent="";}}
+function clearOcrPreview(){if(ocrPhotoUrl)URL.revokeObjectURL(ocrPhotoUrl);ocrPhotoUrl=null;$("ocrImage").removeAttribute("src");$("ocrImage").hidden=true;$("ocrReview").hidden=true;if($("ocrDetails"))$("ocrDetails").open=false;$("ocrRaw").textContent="";for(const [id] of Object.values(OCR_FIELDS)){$(id).value="";$(id+"Hint").textContent="";}}
 function stopOcr(message){const job=ocrJob;ocrJob=null;if(job)job.abort();toggleOcrBusy(false);clearOcrPreview();$("ocrStatus").textContent=message;}
 function getOcrEngine(){
  if(window.Tesseract?.createWorker)return Promise.resolve(window.Tesseract);
@@ -432,7 +572,7 @@ async function runOcr(file){
    const input=$(id);input.value=result.data[key]||"";input.placeholder=result.flagged[key]?"Revisar con la foto":"No detectado";
    $(id+"Hint").textContent=result.flagged[key]?"Sin sugerencia: texto dudoso o varias coincidencias.":"";
   }
-  $("ocrWarnings").textContent=result.hasSeveralClients?"La foto parece contener varios clientes. Usá una foto con una sola ficha.":"Revisá los campos y completá los que falten. La lectura no guarda datos.";
+  $("ocrWarnings").textContent=result.hasSeveralClients?"La foto parece contener varios clientes. Usá una foto con una sola ficha.":result.addressNeedsLocation?"Revisá la dirección y completá la ciudad o departamento. No se guardó nada.":Object.values(result.flagged).some(Boolean)?"Algunos campos no se pudieron verificar. Completalos con la foto; si viene de una pantalla, probá con una captura directa. No se guardó nada.":"Revisá los campos y completá los que falten. La lectura no guarda datos.";
   $("ocrApply").disabled=result.hasSeveralClients;
   $("ocrReview").hidden=false;status.textContent=result.raw.trim()?"Lectura lista para revisar.":"No se encontró texto legible. Podés completar la ficha manualmente.";
  }catch(e){if(ocrJob===job){clearOcrPreview();status.textContent=e.message||"No se pudo leer la fotografía. Podés completar los campos manualmente.";}}finally{
@@ -454,7 +594,7 @@ $("ocrApply").onclick=()=>{
 };
 
 function render(){renderRoute();renderHistory();renderPlaces();renderClients();renderMap()}
-function showView(v){document.querySelector(".app").classList.toggle("route-mode",v==="route");$("panel").classList.remove("collapsed");document.querySelector(".paneltitle").textContent=({route:"RUTA Y ENTREGAS",history:"HISTORIAL",deliveries:"REGISTRO DE ENTREGAS",places:"LUGARES GUARDADOS",clients:"CLIENTES Y DIRECCIONES",stats:"ESTADÍSTICAS",notifications:"NOTIFICACIONES",backup:"COPIAS DE SEGURIDAD",settings:"CONFIGURACIÓN",account:"MI CUENTA"})[v]||"GESTOR DE ENTREGAS";["route","history","places","clients","deliveries","stats","notifications","backup","settings","account"].forEach(k=>{$(k+"View").hidden=k!==v;let tab=$(k+"Tab");if(tab)tab.classList.toggle("active",k===v)});document.querySelectorAll(".drawer-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$("content").scrollTop=0;refreshModules(v);closeDrawer();if(map)setTimeout(()=>map.invalidateSize(),260)}
+function showView(v){document.querySelector(".app").classList.toggle("route-mode",v==="route");$("panel").classList.remove("collapsed");document.querySelector(".paneltitle").textContent=({route:"RUTA Y ENTREGAS",history:"HISTORIAL",deliveries:"REGISTRO DE ENTREGAS",places:"LUGARES GUARDADOS",clients:"DIRECTORIO DE CLIENTES",clientRegister:"REGISTRAR CLIENTE",stats:"ESTADÍSTICAS",notifications:"NOTIFICACIONES",backup:"COPIAS DE SEGURIDAD",settings:"CONFIGURACIÓN",account:"MI CUENTA"})[v]||"GESTOR DE ENTREGAS";["route","history","places","clients","clientRegister","deliveries","stats","notifications","backup","settings","account"].forEach(k=>{$(k+"View").hidden=k!==v;let tab=$(k+"Tab");if(tab)tab.classList.toggle("active",k===v)});document.querySelectorAll(".drawer-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===v));$("content").scrollTop=0;refreshModules(v);closeDrawer();if(map)setTimeout(()=>map.invalidateSize(),260)}
 function normalizePhone(raw){let n=String(raw||"").replace(/[^0-9+]/g,"");if(!n)return "";if(n.startsWith("+"))return n;if(n.startsWith("503")&&n.length===11)return "+"+n;if(n.length===8)return "+503"+n;return n}
 function phoneForLink(raw){return normalizePhone(raw)}
 function phoneForWhatsApp(raw){return normalizePhone(raw).replace(/\D/g,"")}
@@ -555,6 +695,7 @@ $("historyList").onclick=e=>{let b=e.target.closest("button[data-h]");if(!b)retu
 $("placesList").onclick=e=>{let b=e.target.closest("button[data-p]");if(!b)return;let i=+b.dataset.i,p=places[i];if(!p)return;switch(b.dataset.p){case"add":addStop({...p,_savedPlace:true});showView("route");toast("Lugar agregado a la ruta");break;case"view":showView("route");map.setView([p.lat,p.lng],17);L.popup().setLatLng([p.lat,p.lng]).setContent(esc(p.name)).openOn(map);break;case"rename":{let n=prompt("Nuevo nombre:",p.name);if(n&&n.trim()){p.name=n.trim();save();render()}}break;case"delete":if(confirm("¿Eliminar este lugar guardado?")){places.splice(i,1);save();render()}}};
 $("deliveriesList").onclick=e=>{if(e.target.closest("button[data-record]"))showView("history")};
 $("routeTab").onclick=()=>showView("route");$("historyTab").onclick=()=>showView("history");$("placesTab").onclick=()=>showView("places");$("clientsTab").onclick=()=>showView("clients");
+$("openClientDirectory").onclick=()=>showView("clients");$("openClientRegister").onclick=()=>showView("clientRegister");
 $("saveClientBtn").onclick=saveNewClient;$("clientSearch").addEventListener("input",renderClients);$("ocrPhoto").addEventListener("change",e=>{let f=e.target.files&&e.target.files[0];if(f)runOcr(f);e.target.value=""});
 $("clientsList").onclick=e=>{let b=e.target.closest("button[data-c]");if(!b)return;let id=b.dataset.id,c=clients.find(x=>x.id===id);if(!c)return;switch(b.dataset.c){case"edit":editClient(id);break;case"addaddr":addClientAddress(id);break;case"editaddr":editClientAddress(id,b.dataset.aid);break;case"route":addDirectoryStop(c,c.addresses.find(a=>a.id===b.dataset.aid),false,b);break;case"map":{let a=c.addresses.find(x=>x.id===b.dataset.aid);if(a&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)){showView("route");map.setView([a.lat,a.lng],17);L.popup().setLatLng([a.lat,a.lng]).setContent(esc(a.text)).openOn(map)}else toast("Esta dirección todavía no tiene coordenadas");break}case"deladdr":if(confirm("¿Quitar esta dirección del directorio? Las entregas e historial anteriores se conservan.")){c.addresses=c.addresses.filter(a=>a.id!==b.dataset.aid);save();renderClients()}break}};
 async function addDirectoryStop(c,a,fromRoute,button){if(!c||!a||button.disabled)return;if(routeClosed){toast("Iniciá una nueva ruta primero");return;}button.disabled=true;try{if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return}if(a.lat==null||a.lng==null||!Number.isFinite(+a.lat)||!Number.isFinite(+a.lng)){let p=await parseDestination(a.text);a.lat=p.lat;a.lng=p.lng;}if(stops.some(p=>p.clientId===c.id&&p.addressId===a.id)){toast("Esta dirección ya está en la ruta");return}addStop({_savedPlace:true,_editablePreview:true,lat:a.lat,lng:a.lng,name:a.text,clientName:c.name,phone:c.phone,reference:a.reference,clientId:c.id,addressId:a.id});if(fromRoute){$("routeClientSelect").value="";renderAddressPicker();map.setView([a.lat,a.lng],17)}toast("Dirección agregada a la ruta")}catch(err){toast(err.message||"No pude ubicar esa dirección")}finally{if(fromRoute)renderAddressPicker();else button.disabled=false}}
